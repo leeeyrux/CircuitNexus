@@ -61,13 +61,12 @@
     <string name="detail_share_code">Compartir código</string>
     <string name="detail_duplicate">Duplicar este circuito</string>
     <string name="detail_delete">Borrar este circuito</string>
-    <string name="detail_workbench_title">La mesa llega pronto</string>
-    <string name="detail_workbench_body">En la Fase 2 podrás abrir este circuito en la mesa y ponerle piezas con el dedo. Por ahora aquí ves su información.</string>
     <string name="detail_delete_title">¿Borrar este circuito?</string>
     <string name="detail_delete_body">Se borra para siempre de este teléfono.</string>
     <string name="detail_delete_confirm">Borrar</string>
     <string name="detail_delete_cancel">Cancelar</string>
     <string name="detail_toast_duplicated">Copia creada en Mis Circuitos</string>
+    <string name="detail_open_workbench">Abrir en la mesa</string>
 
     <!-- Ejemplos (galería, pestaña Circuitos) -->
     <string name="examples_title">Circuitos de ejemplo</string>
@@ -79,6 +78,44 @@
     <string name="example_alarm_description">Un zumbador que suena cuando se abre la puerta.</string>
     <string name="example_traffic_name">Semáforo</string>
     <string name="example_traffic_description">Tres luces que cambian como un semáforo de verdad.</string>
+
+    <!-- Mesa de trabajo (Fase 2) -->
+    <string name="wb_hint_empty">Toca una pieza de abajo para ponerla en la mesa</string>
+    <string name="wb_hint_connect">Ahora toca otro pin para conectar el cable</string>
+    <string name="wb_undo">Deshacer</string>
+    <string name="wb_redo">Rehacer</string>
+    <string name="wb_back">Volver</string>
+    <string name="wb_zoom_in">Acercar</string>
+    <string name="wb_zoom_out">Alejar</string>
+    <string name="wb_fit">Centrar</string>
+    <string name="wb_menu_share">Compartir código</string>
+    <string name="wb_menu_duplicate">Duplicar</string>
+    <string name="wb_menu_favorite_add">Marcar como favorito</string>
+    <string name="wb_menu_favorite_remove">Quitar de favoritos</string>
+    <string name="wb_menu_info">Información del circuito</string>
+    <string name="wb_menu_delete">Borrar circuito</string>
+    <string name="wb_wire_deleted">Cable borrado</string>
+    <string name="wb_rotate">Girar</string>
+    <string name="wb_delete_part">Borrar pieza</string>
+    <string name="wb_part_battery">Batería</string>
+    <string name="wb_part_resistor">Resistencia</string>
+    <string name="wb_part_led">LED</string>
+    <string name="wb_part_switch">Interruptor</string>
+    <string name="wb_part_555">Cerebro de Pulsos</string>
+    <string name="wb_setting_resistance">Resistencia</string>
+    <string name="wb_setting_voltage">Voltaje</string>
+    <string name="wb_setting_speed">Velocidad de parpadeo</string>
+    <string name="wb_setting_color">Color</string>
+    <string name="wb_setting_switch">Encendido</string>
+    <string name="wb_switch_off">Apagado</string>
+    <string name="wb_setting_switch_subtitle">Prende o apaga el paso de corriente</string>
+    <string name="wb_unit_volt" translatable="false">V</string>
+    <string name="wb_unit_ohm" translatable="false">Ω</string>
+    <string name="wb_unit_hz" translatable="false">Hz</string>
+    <string name="wb_led_red">Rojo</string>
+    <string name="wb_led_green">Verde</string>
+    <string name="wb_led_blue">Azul</string>
+    <string name="wb_led_amber">Ámbar</string>
 
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>

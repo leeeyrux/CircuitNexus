@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.circuitnexus.core.data.codec.EjemploDef
 import com.circuitnexus.core.data.codec.EjemplosCircuitos
+import com.circuitnexus.core.data.codec.PlantillasCircuito
 import com.circuitnexus.core.data.db.CircuitEntity
 import com.circuitnexus.core.data.db.CircuitRepository
 import com.circuitnexus.core.data.model.CircuitModel
@@ -39,11 +40,13 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
+            // Los ejemplos se siembran con su plantilla: al abrirlos la
+            // mesa ya trae las piezas puestas (Fase 2).
             val modelos = EjemplosCircuitos.ejemplos.map {
-                CircuitModel(
-                    nombre = context.getString(it.nombreRes),
-                    descripcion = context.getString(it.descripcionRes)
-                )
+                val nombre = context.getString(it.nombreRes)
+                val descripcion = context.getString(it.descripcionRes)
+                PlantillasCircuito.modeloPara(it.id, nombre, descripcion)
+                    ?: CircuitModel(nombre = nombre, descripcion = descripcion)
             }
             repository.sembrarEjemplosSiVacio(modelos)
         }
@@ -55,12 +58,14 @@ class HomeViewModel(
 
     fun observar(id: Long): Flow<CircuitEntity?> = repository.observar(id)
 
-    fun crearCircuito() {
+    // Crea un circuito vacío y devuelve su id: Home lo abre en la mesa.
+    fun crearCircuito(onCreado: (Long) -> Unit) {
         viewModelScope.launch {
             val total = repository.contar()
-            repository.crear(
+            val id = repository.crear(
                 nombre = context.getString(StringsR.string.home_new_circuit_name, total + 1)
             )
+            onCreado(id)
         }
     }
 
@@ -85,15 +90,17 @@ class HomeViewModel(
         }
     }
 
-    // Copia de un ejemplo de la galería a "Mis Circuitos".
-    fun usarEjemplo(ejemplo: EjemploDef) {
+    // Copia de un ejemplo de la galería a "Mis Circuitos", con su
+    // plantilla (piezas ya puestas). Devuelve el id para abrirlo en
+    // la mesa directamente.
+    fun usarEjemplo(ejemplo: EjemploDef, onCreado: (Long) -> Unit) {
         viewModelScope.launch {
-            repository.crearDesdeModelo(
-                CircuitModel(
-                    nombre = context.getString(ejemplo.nombreRes),
-                    descripcion = context.getString(ejemplo.descripcionRes)
-                )
-            )
+            val nombre = context.getString(ejemplo.nombreRes)
+            val descripcion = context.getString(ejemplo.descripcionRes)
+            val modelo = PlantillasCircuito.modeloPara(ejemplo.id, nombre, descripcion)
+                ?: CircuitModel(nombre = nombre, descripcion = descripcion)
+            val id = repository.crearDesdeModelo(modelo)
+            onCreado(id)
         }
     }
 

@@ -59,10 +59,11 @@ import org.koin.compose.viewmodel.koinViewModel
 
 // "Mis Circuitos": la pantalla principal (pestaña Mesa).
 // Lista con búsqueda, estrella de favorito y menú por circuito.
+// Tocar un circuito lo abre en la mesa de trabajo (Fase 2).
 // Todos los textos vienen de core:strings (stringResource).
 @Composable
 fun HomeScreen(
-    onAbrirDetalle: (Long) -> Unit,
+    onAbrirMesa: (Long) -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val circuitos by viewModel.circuitos.collectAsStateWithLifecycle()
@@ -117,12 +118,14 @@ fun HomeScreen(
 
         Button(
             onClick = {
-                viewModel.crearCircuito()
-                Toast.makeText(
-                    context,
-                    context.getString(StringsR.string.home_toast_created),
-                    Toast.LENGTH_SHORT
-                ).show()
+                viewModel.crearCircuito { id ->
+                    Toast.makeText(
+                        context,
+                        context.getString(StringsR.string.home_toast_created),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    onAbrirMesa(id)
+                }
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = CircuitColors.Emerald,
@@ -165,7 +168,7 @@ fun HomeScreen(
                 ) { circuito ->
                     CircuitoFila(
                         circuito = circuito,
-                        onAbrir = { onAbrirDetalle(circuito.id) },
+                        onAbrir = { onAbrirMesa(circuito.id) },
                         onFavorito = { viewModel.cambiarFavorito(circuito) },
                         onDuplicar = {
                             viewModel.duplicar(circuito)

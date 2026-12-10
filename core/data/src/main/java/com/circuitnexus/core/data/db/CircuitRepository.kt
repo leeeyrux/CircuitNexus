@@ -55,6 +55,18 @@ class CircuitRepository(private val dao: CircuitDao) {
         dao.delete(circuito)
     }
 
+    // Autoguardado de la mesa (Fase 2): guarda el modelo entero del
+    // circuito (piezas y cables) y marca cuándo se modificó.
+    suspend fun guardarModelo(id: Long, modelo: CircuitModel) {
+        val actual = dao.getById(id) ?: return
+        dao.update(
+            actual.copy(
+                datosJson = Json.encodeToString(modelo),
+                modificadoEn = System.currentTimeMillis()
+            )
+        )
+    }
+
     suspend fun cambiarFavorito(circuito: CircuitEntity) {
         dao.update(
             circuito.copy(

@@ -29,12 +29,13 @@ import com.circuitnexus.core.ui.theme.PillShape
 import org.koin.compose.viewmodel.koinViewModel
 
 // Galería de ejemplos (pestaña Circuitos): los 3 circuitos de ejemplo.
-// Tocar "Usar este ejemplo" lo copia a "Mis Circuitos".
+// Tocar "Usar este ejemplo" lo copia a "Mis Circuitos" y lo abre en
+// la mesa, con sus piezas ya puestas.
 // Los nombres y descripciones vienen de core:strings (EjemploDef apunta
 // a la clave; la pantalla la resuelve con stringResource).
 @Composable
 fun ExamplesScreen(
-    onIrAMesa: () -> Unit,
+    onAbrirMesa: (Long) -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
@@ -76,13 +77,14 @@ fun ExamplesScreen(
                     )
                     Button(
                         onClick = {
-                            viewModel.usarEjemplo(ejemplo)
-                            Toast.makeText(
-                                context,
-                                context.getString(StringsR.string.home_toast_example_saved),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            onIrAMesa()
+                            viewModel.usarEjemplo(ejemplo) { id ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(StringsR.string.home_toast_example_saved),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onAbrirMesa(id)
+                            }
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = CircuitColors.Emerald,

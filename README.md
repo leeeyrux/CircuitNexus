@@ -1,7 +1,7 @@
-# Circuit Nexus — Fase 1: Núcleo + Home
+# Circuit Nexus — Fase 2: Mesa de trabajo
 
-**Estado:** Fase 1 (plan maestro: `plan-circuit-nexus-desde-cero.md`, 9 dic 2026).
-**Entrega:** la app abre, muestra tus circuitos y guarda. Home real, base de datos, ajustes guardados y código CN1: para compartir.
+**Estado:** Fase 2 (plan maestro: `plan-circuit-nexus-desde-cero.md`, 9 dic 2026).
+**Entrega:** la mesa funciona con piezas reales y se siente bien en el teléfono. Tocar un circuito en "Mis Circuitos" lo abre en la mesa; el botón verde crea uno vacío y lo abre; los 3 ejemplos abren con sus piezas ya puestas.
 
 ## Qué hay en esta fase
 
@@ -9,8 +9,20 @@
 - **Capa de datos (`core/data`):** Room 3.0.3 (`androidx.room3`, KSP) con `CircuitEntity` (id, nombre, creadoEn, modificadoEn, favorito, datosJson), `CircuitDao` (insertar, actualizar, borrar, todos, favoritos, buscar), `CircuitDatabase` y `CircuitRepository`. DataStore Preferences para los ajustes (sonidos, vibración, cuadrícula). Codec CN1: (`"CN1:"` + base64 del JSON del modelo) con modelos `@Serializable` y tests unitarios.
 - **Home real (`feature/home`):** "Mis Circuitos" con búsqueda, estrella de favorito, menú por circuito (duplicar, compartir código, borrar), botón esmeralda "+ Empezar Nuevo Circuito", y detalle de cada circuito con su información y acciones. Los 3 ejemplos (LED que parpadea, Alarma con 555, Semáforo) se siembran la primera vez que se abre la app.
 - **Pestañas:** Mesa = Mis Circuitos. Circuitos = galería de ejemplos (tocar uno lo copia a Mis Circuitos). Instrumentos y Aprender = tarjetas de demostración de Fase 0 (contenido real en Fase 4/5). Ajustes = los 3 interruptores, ahora guardados de verdad.
-- **Navegación + DI (`app`):** NavHost con rutas con tipos (Navigation Compose 2.10.2); la GlassBar cambia de pestaña. Koin con módulos por capa (`dataModule`, `homeModule`, `settingsModule`). La pantalla de demostración de Fase 0 (DemoScreen) está borrada.
-- La mesa de trabajo (canvas) es la Fase 2: el detalle del circuito lo dice claro por ahora.
+- **Navegación + DI (`app`):** NavHost con rutas con tipos (Navigation Compose 2.10.2); la GlassBar cambia de pestaña. Koin con módulos por capa (`dataModule`, `homeModule`, `settingsModule`, `workbenchModule`). La pantalla de demostración de Fase 0 (DemoScreen) está borrada. Tocar un circuito en "Mis Circuitos" abre la mesa de trabajo (`RutaMesaTrabajo`); el botón verde crea uno vacío y lo abre; "Usar este ejemplo" lo copia y lo abre con su plantilla. La mesa es a pantalla completa (sin barra de pestañas ni botón de chispa) y su menú ⋮ trae compartir código, duplicar, favorito, información y borrar. El detalle del circuito se abre desde ese menú y su botón "Abrir en la mesa" vuelve a ella; sus conteos de piezas y cables ya son reales.
+
+## Fase 2 (10 dic 2026): Mesa de trabajo
+
+- **Canvas 2D OLED (`feature/workbench`):** cuadrícula con snap (1 celda = 80 unidades de mundo), pan con un dedo en vacío, zoom con pellizco y botones +/−/Centrar (escala 0.4–2.5), imán a los pines al soltar una pieza cerca de uno. La cámara se centra sola en el contenido al abrir.
+- **Paleta inferior (al alcance del pulgar):** Batería, Resistencia, LED, Interruptor y Cerebro de Pulsos (555). Tocar una la pone en el centro de lo que se ve. Cada pieza se dibuja con Canvas (símbolo, nombre y valor debajo).
+- **Conexión tocando dos pines:** tocar un pin lo deja esperando (ámbar) y tocar otro crea un cable curvo esmeralda entre ellos; tocar el mismo pin cancela; una pieza no se conecta consigo misma; no se duplica un cable que ya existe. Pulsación larga en un cable lo borra (avisa "Cable borrado").
+- **Piezas colocadas:** tocar selecciona (borde esmeralda), arrastrar mueve (con snap al soltar), girar de 90° en 90° desde el panel, borrar desde el panel (borra también sus cables).
+- **Ajustes rápidos en línea:** el panel de la pieza elegida muestra su ajuste principal sin jerga: deslizador de resistencia (10–10 000 Ω), voltaje (1.5–12 V) o velocidad de parpadeo (1–10 Hz); 4 colores para el LED; interruptor iOS para el Interruptor. El deslizador genera una sola acción de deshacer por arrastre.
+- **Deshacer/rehacer:** 50 acciones (fotos del modelo entero).
+- **Autoguardado:** cada cambio se guarda en Room a los 500 ms (mismo `datosJson`); al salir de la mesa se guarda ya mismo. Cerrar y reabrir mantiene el circuito.
+- **Plantillas (`core/data`, `PlantillasCircuito`):** los 3 ejemplos traen piezas y cables. Se siembran con plantilla al instalar, y "Usar este ejemplo" también. Las filas sembradas en la Fase 1 (sin plantilla) se reconocen por el nombre al abrirlas en la mesa. Son plantillas para empezar, no circuitos simulados: el LED prende de verdad en la Fase 3.
+- **Modelo (`core/data`):** `ComponenteData` ganó `rotacion` (0/90/180/270), `valor` (Ω/V/Hz/0-1) y `color` (LED 0-3); `CircuitModel` ganó `ejemploId`. Todo con valor por defecto: un JSON de Fase 1 se lee igual (test nuevo). El `tipo` ahora es un id estable (`TiposPieza`: "bateria", "resistencia", "led", "interruptor", "555"); el nombre bonito vive en `core:strings`. Tests nuevos de plantillas (cables a piezas que existen, vuelta por el codec CN1:).
+- **Textos:** 35 claves nuevas en `core:strings` (127 en total); cero literales de usuario en el código. El arreglo `statusBarsPadding()` del NavHost sigue intacto: la mesa hereda ese inset, sin otro inset superior.
 
 ## Fase 1 v2 (9 dic 2026): Koin BOM + módulo de textos
 
@@ -40,7 +52,7 @@ Fuentes: notas de Kotlin 2.5.0 (2 dic 2026), post oficial de Compose noviembre '
 
 1. Sube esta carpeta a un repo nuevo en GitHub (rama `main`).
 2. Ve a la pestaña **Actions**: deben salir en verde los dos workflows (`Build` y `Lint & Test`).
-3. El workflow `Build` deja el APK debug como artefacto (`CircuitNexus-fase1-debug`).
+3. El workflow `Build` deja el APK debug como artefacto (`CircuitNexus-fase2-debug`).
 4. Si algo sale en rojo, copia el log y pásamelo: no se toca nada a ciegas.
 
 Para probar la Fase 1 en el teléfono (con el APK del artefacto):
@@ -48,6 +60,15 @@ Para probar la Fase 1 en el teléfono (con el APK del artefacto):
 - Crear un circuito con el botón verde, duplicarlo, marcarlo favorito y borrarlo: todo persiste al cerrar y abrir la app.
 - Cambiar los 3 interruptores de Ajustes y volver a abrir: siguen como los dejaste.
 - Compartir código copia un texto que empieza por `CN1:`.
+
+Para probar la Fase 2 en el teléfono (la prueba del plan):
+- Tocar "LED que parpadea" en "Mis Circuitos": la mesa abre con batería, Cerebro de Pulsos, resistencia y LED ya puestos y conectados.
+- Armar solo con el dedo un circuito nuevo: botón verde → tocar Batería, Resistencia y LED en la paleta → tocar el pin de la batería y luego el de la resistencia, y así hasta cerrar el círculo → todo queda conectado.
+- Arrastrar una pieza: se mueve y cae en la cuadrícula; soltarla con un pin cerca del pin de otra pieza los deja unidos.
+- Girar una pieza, cambiar su resistencia con el deslizador y el color del LED: se ve en la mesa.
+- Deshacer y rehacer: vuelven los cambios.
+- Pulsación larga en un cable: lo borra.
+- Salir de la mesa y volver a entrar (o cerrar la app): el circuito sigue como lo dejaste.
 
 No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows usan `gradle/actions/setup-gradle` con Gradle 9.6.0 directamente. Para compilar en un PC, genera el wrapper con `gradle wrapper --gradle-version 9.6.0`.
 
@@ -61,6 +82,8 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 - **KSP 2.3.12:** KSP 2.x ya no va atado a la versión de Kotlin; 2.3.12 es la versión que se usa con Kotlin 2.5.0.
 - **compileSdk 37.1 — CORREGIDO en v3.** Compose 1.13.1 exige compilar contra API 37.1 o superior (lo comprueba `checkAarMetadata`). Todos los módulos usan `compileSdk { version = release(37) { minorApiLevel = 1 } }`. targetSdk se queda en 37 y minSdk en 26. AGP instala la plataforma 37.1 en CI automáticamente.
 - **Koin BOM: cada módulo que usa Koin o Compose debe declarar su plataforma.** Las entradas `koin-core`, `koin-android`, `koin-androidx-compose` y los artefactos de Compose no llevan versión en el catálogo: la versión la pone el BOM (`platform(...)`). Si un módulo declara el artefacto sin la plataforma, Gradle resuelve versión vacía y el build falla (`Could not find io.insert-koin:koin-core:.`). Le pasó a `core:data` en la Fase 1 v1; auditado en v2: todos los módulos la declaran.
+- **Serialización: cada módulo que la usa declara plugin Y dependencia.** `kotlinx-serialization-json` en `core:data` es `implementation` (NO transitiva): en la Fase 1 v2 `feature:home` usaba `Json` directo sin declararla y el build falló (`Unresolved reference 'json'`); `app` tenía el mismo hueco. Regla: si un módulo usa `kotlinx.serialization` en su código, su `build.gradle.kts` lleva `alias(libs.plugins.kotlin.serialization)` + `implementation(libs.kotlinx.serialization.json)`.
+- **Koin con parámetros:** un ViewModel que necesita un id se declara `viewModel { (id: Long) -> MiViewModel(id, get(), ...) }` y la pantalla lo pide con `koinViewModel { parametersOf(id) }` (`org.koin.core.parameter.parametersOf`).
 - **Iconos extendidos — CORREGIDO en v3.** Folder, GridView, School y Speed no están en material-icons-core sino en material-icons-extended (añadido al catálogo y a app; versión gestionada por el BOM). Además, `IosSwitchRow` tiene `modifier` como último parámetro, así que sus llamadas deben pasar `onCheckedChange` nombrado, no como lambda final.
 
 ## Checklist de Fase 0
@@ -82,3 +105,16 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 - [ ] El logo nuevo se ve nítido en el launcher.
 - [ ] Las 5 pestañas cambian de pantalla; el detalle vuelve atrás.
 - [ ] En Ajustes, la fila "Idioma" muestra "Español" y al tocarla avisa que vendrán más idiomas.
+
+## Checklist de Fase 2
+
+- [ ] Los dos workflows en verde (incluye los tests del codec CN1: y de las plantillas).
+- [ ] Tocar un circuito en "Mis Circuitos" abre la mesa; el botón verde crea uno vacío y lo abre.
+- [ ] Los 3 ejemplos abren con piezas y cables ya puestos.
+- [ ] Armar LED + resistencia + batería solo con el dedo (paleta, tocar dos pines para conectar).
+- [ ] Arrastrar piezas con snap e imán a los pines; girar y borrar funcionan.
+- [ ] El panel rápido cambia resistencia, voltaje, velocidad y color del LED.
+- [ ] Deshacer/rehacer, zoom (pellizco y botones), pulsación larga borra el cable.
+- [ ] Salir y volver (o cerrar la app): el circuito persiste.
+- [ ] El menú ⋮ de la mesa (compartir, duplicar, favorito, información, borrar) funciona; el detalle vuelve a la mesa.
+- [ ] Los títulos ya no quedan tapados por la barra del sistema (arreglo `statusBarsPadding`).

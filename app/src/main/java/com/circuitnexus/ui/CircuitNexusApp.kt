@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.GridView
@@ -30,6 +31,7 @@ import com.circuitnexus.core.ui.theme.CircuitColors
 import com.circuitnexus.feature.home.CircuitDetailScreen
 import com.circuitnexus.feature.home.ExamplesScreen
 import com.circuitnexus.feature.home.HomeScreen
+import com.circuitnexus.feature.workbench.WorkbenchScreen
 import com.circuitnexus.feature.instruments.InstrumentsDemoScreen
 import com.circuitnexus.feature.learn.LearnDemoScreen
 import com.circuitnexus.feature.settings.SettingsScreen
@@ -38,6 +40,9 @@ import kotlinx.serialization.Serializable
 // Rutas con tipos (Navigation Compose 2.10.2).
 @Serializable
 object RutaMesa
+
+@Serializable
+data class RutaMesaTrabajo(val circuitoId: Long)
 
 @Serializable
 data class RutaDetalle(val circuitoId: Long)
@@ -67,6 +72,7 @@ fun CircuitNexusApp() {
 
     val indiceSeleccionado = when {
         destino?.hasRoute(RutaMesa::class) == true ||
+            destino?.hasRoute(RutaMesaTrabajo::class) == true ||
             destino?.hasRoute(RutaDetalle::class) == true -> 0
         destino?.hasRoute(RutaEjemplos::class) == true -> 1
         destino?.hasRoute(RutaInstrumentos::class) == true -> 2
@@ -74,6 +80,10 @@ fun CircuitNexusApp() {
         destino?.hasRoute(RutaAjustes::class) == true -> 4
         else -> 0
     }
+
+    // En la mesa de trabajo no hay barra de pestañas ni botón de
+    // chispa: es a pantalla completa y la paleta ocupa abajo.
+    val enMesaTrabajo = destino?.hasRoute(RutaMesaTrabajo::class) == true
 
     val tabs = listOf(
         GlassTab(stringResource(StringsR.string.tab_mesa), Icons.Filled.GridView),
@@ -99,12 +109,31 @@ fun CircuitNexusApp() {
         NavHost(
             navController = navController,
             startDestination = RutaMesa,
-            modifier = Modifier.fillMaxSize()
+            // Baja TODO el contenido debajo de la barra de estado del sistema
+            // (en Android 15+ la app dibuja de borde a borde y el título quedaba
+            // tapado por la barra, como vio Urieel en todas las secciones).
+            // Las pantallas conservan su padding(top = 20.dp) como aire extra.
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
         ) {
             composable<RutaMesa> {
                 HomeScreen(
-                    onAbrirDetalle = { id ->
-                        navController.navigate(RutaDetalle(id))
+                    onAbrirMesa = { id ->
+                        navController.navigate(RutaMesaTrabajo(id))
+                    }
+                )
+            }
+            composable<RutaMesaTrabajo> { entrada ->
+                val ruta = entrada.toRoute<RutaMesaTrabajo>()
+                WorkbenchScreen(
+                    circuitoId = ruta.circuitoId,
+                    onVolver = { navController.navigateUp() },
+                    onIrADetalle = {
+                        navController.navigate(RutaDetalle(ruta.circuitoId))
+                    },
+                    onIrAMesa = {
+                        navController.popBackStack(RutaMesa, inclusive = false)
                     }
                 )
             }
@@ -112,12 +141,17 @@ fun CircuitNexusApp() {
                 val ruta = entrada.toRoute<RutaDetalle>()
                 CircuitDetailScreen(
                     circuitoId = ruta.circuitoId,
-                    onVolver = { navController.navigateUp() }
+                    onVolver = { navController.navigateUp() },
+                    // El detalle solo se abre desde la mesa: volver es
+                    // regresar a la mesa que quedó debajo.
+                    onAbrirMesa = { navController.navigateUp() }
                 )
             }
             composable<RutaEjemplos> {
                 ExamplesScreen(
-                    onIrAMesa = { irA(RutaMesa) }
+                    onAbrirMesa = { id ->
+                        navController.navigate(RutaMesaTrabajo(id))
+                    }
                 )
             }
             composable<RutaInstrumentos> {
@@ -131,28 +165,30 @@ fun CircuitNexusApp() {
             }
         }
 
-        SparkleButton(
-            onClick = { /* TODO Fase 6: asistente */ },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 100.dp)
-        )
+        if (!enMesaTrabajo) {
+            SparkleButton(
+                onClick = { /* TODO Fase 6: asistente */ },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = 100.dp)
+            )
 
-        GlassBar(
-            tabs = tabs,
-            selectedIndex = indiceSeleccionado,
-            onSelect = { indice ->
-                when (indice) {
-                    0 -> irA(RutaMesa)
-                    1 -> irA(RutaEjemplos)
-                    2 -> irA(RutaInstrumentos)
-                    3 -> irA(RutaAprender)
-                    4 -> irA(RutaAjustes)
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp)
-        )
+            GlassBar(
+                tabs = tabs,
+                selectedIndex = indiceSeleccionado,
+                onSelect = { indice ->
+                    when (indice) {
+                        0 -> irA(RutaMesa)
+                        1 -> irA(RutaEjemplos)
+                        2 -> irA(RutaInstrumentos)
+                        3 -> irA(RutaAprender)
+                        4 -> irA(RutaAjustes)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp)
+            )
+        }
     }
 }

@@ -44,13 +44,14 @@ import com.circuitnexus.core.ui.theme.CircuitColors
 import com.circuitnexus.core.ui.theme.PillShape
 import org.koin.compose.viewmodel.koinViewModel
 
-// Detalle de un circuito: su información y sus acciones.
-// La mesa de trabajo real (el canvas) llega en la Fase 2.
-// Todos los textos vienen de core:strings (stringResource).
+// Detalle de un circuito: su información y sus acciones. Se llega
+// desde el menú de la mesa de trabajo; "Abrir en la mesa" vuelve a
+// ella. Todos los textos vienen de core:strings (stringResource).
 @Composable
 fun CircuitDetailScreen(
     circuitoId: Long,
     onVolver: () -> Unit,
+    onAbrirMesa: () -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val circuito by viewModel.observar(circuitoId)
@@ -97,7 +98,8 @@ fun CircuitDetailScreen(
         }
 
         val actual = circuito ?: return@Column
-        val descripcion = leerDescripcion(actual)
+        val modelo = leerModelo(actual)
+        val descripcion = modelo?.descripcion ?: ""
         if (descripcion.isNotBlank()) {
             CircuitCard(title = stringResource(StringsR.string.detail_about_title)) {
                 Text(
@@ -117,8 +119,14 @@ fun CircuitDetailScreen(
                 stringResource(StringsR.string.detail_info_modified),
                 formatearFecha(actual.modificadoEn)
             )
-            InfoRow(stringResource(StringsR.string.detail_info_parts), "0")
-            InfoRow(stringResource(StringsR.string.detail_info_wires), "0")
+            InfoRow(
+                stringResource(StringsR.string.detail_info_parts),
+                (modelo?.componentes?.size ?: 0).toString()
+            )
+            InfoRow(
+                stringResource(StringsR.string.detail_info_wires),
+                (modelo?.cables?.size ?: 0).toString()
+            )
             InfoRow(
                 stringResource(StringsR.string.detail_info_favorite),
                 if (actual.favorito) {
@@ -179,11 +187,19 @@ fun CircuitDetailScreen(
             }
         }
 
-        CircuitCard(title = stringResource(StringsR.string.detail_workbench_title)) {
+        Button(
+            onClick = onAbrirMesa,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CircuitColors.Emerald,
+                contentColor = CircuitColors.EmeraldOn
+            ),
+            shape = PillShape,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Text(
-                text = stringResource(StringsR.string.detail_workbench_body),
-                color = CircuitColors.OnSurfaceVariant,
-                fontSize = 14.sp
+                text = stringResource(StringsR.string.detail_open_workbench),
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(vertical = 4.dp)
             )
         }
     }
@@ -221,13 +237,16 @@ fun CircuitDetailScreen(
     }
 }
 
-private fun leerDescripcion(circuito: com.circuitnexus.core.data.db.CircuitEntity): String =
+// El modelo entero del circuito (para su descripción y sus conteos).
+// Si el JSON no se puede leer, null y la pantalla no se rompe.
+private fun leerModelo(
+    circuito: com.circuitnexus.core.data.db.CircuitEntity
+): com.circuitnexus.core.data.model.CircuitModel? =
     try {
         kotlinx.serialization.json.Json
             .decodeFromString<com.circuitnexus.core.data.model.CircuitModel>(circuito.datosJson)
-            .descripcion
     } catch (e: Exception) {
-        ""
+        null
     }
 
 private fun copiarAlPortapapeles(context: Context, texto: String) {

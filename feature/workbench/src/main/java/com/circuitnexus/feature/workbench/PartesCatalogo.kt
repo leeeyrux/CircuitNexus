@@ -1,0 +1,155 @@
+package com.circuitnexus.feature.workbench
+
+import androidx.annotation.StringRes
+import com.circuitnexus.core.data.model.TiposPieza
+import com.circuitnexus.core.strings.R as StringsR
+
+// Qué ajuste muestra el panel rápido de cada pieza.
+enum class TipoAjuste {
+    DESLIZADOR, // un valor con mínimo y máximo (Ω, V, Hz)
+    COLOR, // elegir entre 4 colores (LED)
+    INTERRUPTOR // encendido o apagado
+}
+
+// Un pin de una pieza: su clave ("a", "b", "1".."8") y su posición
+// dentro de la pieza, en celdas, antes de rotar. La posición es la
+// esquina de la pieza: (0, 0) es arriba a la izquierda.
+data class PinDef(
+    val clave: String,
+    val dx: Float,
+    val dy: Float
+)
+
+// La definición de una pieza: su tamaño en la mesa, sus pines y su
+// ajuste principal. El nombre bonito vive en core:strings.
+data class ParteDef(
+    val tipo: String,
+    @StringRes val nombreRes: Int,
+    val anchoCeldas: Float,
+    val altoCeldas: Float,
+    val pines: List<PinDef>,
+    val ajuste: TipoAjuste,
+    @StringRes val ajusteNombreRes: Int,
+    @StringRes val unidadRes: Int,
+    val valorDefecto: Float,
+    val valorMin: Float,
+    val valorMax: Float,
+    val valorPaso: Float
+)
+
+// Catálogo de las 5 piezas que la app conoce (las de los ejemplos).
+// La batería usa "a" = lado negativo y "b" = lado positivo; en las
+// demás piezas de 2 pines, "a" y "b" son simplemente sus dos extremos.
+// El 555 usa sus números de pin reales (1-8), 4 por cada lado.
+object PartesCatalogo {
+
+    val bateria = ParteDef(
+        tipo = TiposPieza.BATERIA,
+        nombreRes = StringsR.string.wb_part_battery,
+        anchoCeldas = 2f,
+        altoCeldas = 1f,
+        pines = listOf(PinDef("a", 0f, 0.5f), PinDef("b", 2f, 0.5f)),
+        ajuste = TipoAjuste.DESLIZADOR,
+        ajusteNombreRes = StringsR.string.wb_setting_voltage,
+        unidadRes = StringsR.string.wb_unit_volt,
+        valorDefecto = 9f,
+        valorMin = 1.5f,
+        valorMax = 12f,
+        valorPaso = 1.5f
+    )
+
+    val resistencia = ParteDef(
+        tipo = TiposPieza.RESISTENCIA,
+        nombreRes = StringsR.string.wb_part_resistor,
+        anchoCeldas = 2f,
+        altoCeldas = 1f,
+        pines = listOf(PinDef("a", 0f, 0.5f), PinDef("b", 2f, 0.5f)),
+        ajuste = TipoAjuste.DESLIZADOR,
+        ajusteNombreRes = StringsR.string.wb_setting_resistance,
+        unidadRes = StringsR.string.wb_unit_ohm,
+        valorDefecto = 330f,
+        valorMin = 10f,
+        valorMax = 10000f,
+        valorPaso = 10f
+    )
+
+    val led = ParteDef(
+        tipo = TiposPieza.LED,
+        nombreRes = StringsR.string.wb_part_led,
+        anchoCeldas = 2f,
+        altoCeldas = 1f,
+        pines = listOf(PinDef("a", 0f, 0.5f), PinDef("b", 2f, 0.5f)),
+        ajuste = TipoAjuste.COLOR,
+        ajusteNombreRes = StringsR.string.wb_setting_color,
+        unidadRes = StringsR.string.wb_unit_volt,
+        valorDefecto = 0f,
+        valorMin = 0f,
+        valorMax = 0f,
+        valorPaso = 1f
+    )
+
+    val interruptor = ParteDef(
+        tipo = TiposPieza.INTERRUPTOR,
+        nombreRes = StringsR.string.wb_part_switch,
+        anchoCeldas = 2f,
+        altoCeldas = 1f,
+        pines = listOf(PinDef("a", 0f, 0.5f), PinDef("b", 2f, 0.5f)),
+        ajuste = TipoAjuste.INTERRUPTOR,
+        ajusteNombreRes = StringsR.string.wb_setting_switch,
+        unidadRes = StringsR.string.wb_unit_volt,
+        valorDefecto = 0f,
+        valorMin = 0f,
+        valorMax = 1f,
+        valorPaso = 1f
+    )
+
+    val cerebro = ParteDef(
+        tipo = TiposPieza.CEREBRO,
+        nombreRes = StringsR.string.wb_part_555,
+        anchoCeldas = 2f,
+        altoCeldas = 2f,
+        pines = listOf(
+            PinDef("1", 0f, 0.25f),
+            PinDef("2", 0f, 0.75f),
+            PinDef("3", 0f, 1.25f),
+            PinDef("4", 0f, 1.75f),
+            PinDef("8", 2f, 0.25f),
+            PinDef("7", 2f, 0.75f),
+            PinDef("6", 2f, 1.25f),
+            PinDef("5", 2f, 1.75f)
+        ),
+        ajuste = TipoAjuste.DESLIZADOR,
+        ajusteNombreRes = StringsR.string.wb_setting_speed,
+        unidadRes = StringsR.string.wb_unit_hz,
+        valorDefecto = 1f,
+        valorMin = 1f,
+        valorMax = 10f,
+        valorPaso = 1f
+    )
+
+    // El orden en el que salen en la paleta inferior.
+    val paleta: List<ParteDef> =
+        listOf(bateria, resistencia, led, interruptor, cerebro)
+
+    private val porTipo: Map<String, ParteDef> =
+        paleta.associateBy { it.tipo }
+
+    fun porTipo(tipo: String): ParteDef? = porTipo[tipo]
+
+    // Los 4 colores del LED, en el orden del índice de color del modelo.
+    // (Color de Compose; se resuelven aquí porque son valores fijos,
+    // no textos.)
+    val coloresLed: List<androidx.compose.ui.graphics.Color> = listOf(
+        androidx.compose.ui.graphics.Color(0xFFFF3D3D), // rojo
+        androidx.compose.ui.graphics.Color(0xFF00E676), // verde
+        androidx.compose.ui.graphics.Color(0xFF448AFF), // azul
+        androidx.compose.ui.graphics.Color(0xFFFF9100) // ámbar
+    )
+
+    val coloresLedNombreRes: List<Int> = listOf(
+        StringsR.string.wb_led_red,
+        StringsR.string.wb_led_green,
+        StringsR.string.wb_led_blue,
+        StringsR.string.wb_led_amber
+    )
+}
