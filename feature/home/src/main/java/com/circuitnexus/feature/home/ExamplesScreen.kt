@@ -17,10 +17,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.circuitnexus.core.data.codec.EjemplosCircuitos
+import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
 import com.circuitnexus.core.ui.theme.CircuitColors
 import com.circuitnexus.core.ui.theme.PillShape
@@ -28,6 +30,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 // Galería de ejemplos (pestaña Circuitos): los 3 circuitos de ejemplo.
 // Tocar "Usar este ejemplo" lo copia a "Mis Circuitos".
+// Los nombres y descripciones vienen de core:strings (EjemploDef apunta
+// a la clave; la pantalla la resuelve con stringResource).
 @Composable
 fun ExamplesScreen(
     onIrAMesa: () -> Unit,
@@ -42,14 +46,14 @@ fun ExamplesScreen(
             .padding(top = 20.dp)
     ) {
         Text(
-            text = "Circuitos de ejemplo",
+            text = stringResource(StringsR.string.examples_title),
             color = CircuitColors.OnSurface,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Empieza por uno y luego hazlo tuyo",
+            text = stringResource(StringsR.string.examples_subtitle),
             color = CircuitColors.OnSurfaceVariant,
             fontSize = 13.sp
         )
@@ -61,12 +65,12 @@ fun ExamplesScreen(
         ) {
             items(
                 items = EjemplosCircuitos.ejemplos,
-                key = { it.nombre },
+                key = { it.id },
                 contentType = { "ejemplo" }
             ) { ejemplo ->
-                CircuitCard(title = ejemplo.nombre) {
+                CircuitCard(title = stringResource(ejemplo.nombreRes)) {
                     Text(
-                        text = ejemplo.descripcion,
+                        text = stringResource(ejemplo.descripcionRes),
                         color = CircuitColors.OnSurfaceVariant,
                         fontSize = 14.sp
                     )
@@ -75,7 +79,7 @@ fun ExamplesScreen(
                             viewModel.usarEjemplo(ejemplo)
                             Toast.makeText(
                                 context,
-                                "Ejemplo guardado en Mis Circuitos",
+                                context.getString(StringsR.string.home_toast_example_saved),
                                 Toast.LENGTH_SHORT
                             ).show()
                             onIrAMesa()
@@ -88,7 +92,7 @@ fun ExamplesScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Usar este ejemplo",
+                            text = stringResource(StringsR.string.examples_use),
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )

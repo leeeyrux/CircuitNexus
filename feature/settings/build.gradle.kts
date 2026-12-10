@@ -24,6 +24,7 @@ android {
 
 dependencies {
     implementation(project(":core:ui"))
+    implementation(project(":core:strings"))
     implementation(project(":core:data"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

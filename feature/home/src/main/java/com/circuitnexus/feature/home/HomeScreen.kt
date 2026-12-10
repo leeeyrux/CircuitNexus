@@ -44,11 +44,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.circuitnexus.core.data.db.CircuitEntity
+import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
 import com.circuitnexus.core.ui.theme.CardShape
 import com.circuitnexus.core.ui.theme.CircuitColors
@@ -57,6 +59,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 // "Mis Circuitos": la pantalla principal (pestaña Mesa).
 // Lista con búsqueda, estrella de favorito y menú por circuito.
+// Todos los textos vienen de core:strings (stringResource).
 @Composable
 fun HomeScreen(
     onAbrirDetalle: (Long) -> Unit,
@@ -73,14 +76,14 @@ fun HomeScreen(
             .padding(top = 20.dp)
     ) {
         Text(
-            text = "Mis Circuitos",
+            text = stringResource(StringsR.string.home_title),
             color = CircuitColors.OnSurface,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Tus circuitos, en este teléfono",
+            text = stringResource(StringsR.string.home_subtitle),
             color = CircuitColors.OnSurfaceVariant,
             fontSize = 13.sp
         )
@@ -89,7 +92,7 @@ fun HomeScreen(
         TextField(
             value = busqueda,
             onValueChange = viewModel::onBusquedaCambiada,
-            placeholder = { Text("Buscar un circuito…") },
+            placeholder = { Text(stringResource(StringsR.string.home_search_hint)) },
             leadingIcon = {
                 Icon(Icons.Filled.Search, contentDescription = null)
             },
@@ -115,7 +118,11 @@ fun HomeScreen(
         Button(
             onClick = {
                 viewModel.crearCircuito()
-                Toast.makeText(context, "Circuito creado", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(StringsR.string.home_toast_created),
+                    Toast.LENGTH_SHORT
+                ).show()
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = CircuitColors.Emerald,
@@ -126,7 +133,7 @@ fun HomeScreen(
         ) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Text(
-                text = "+ Empezar Nuevo Circuito",
+                text = stringResource(StringsR.string.home_new_circuit),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(vertical = 4.dp)
@@ -135,12 +142,12 @@ fun HomeScreen(
         Spacer(Modifier.height(16.dp))
 
         if (circuitos.isEmpty()) {
-            CircuitCard(title = "Nada por aquí") {
+            CircuitCard(title = stringResource(StringsR.string.home_empty_title)) {
                 Text(
                     text = if (busqueda.isBlank()) {
-                        "Todavía no tienes circuitos. Toca el botón verde para crear el primero."
+                        stringResource(StringsR.string.home_empty_no_circuits)
                     } else {
-                        "No encontré nada con ese nombre."
+                        stringResource(StringsR.string.home_empty_no_results)
                     },
                     color = CircuitColors.OnSurfaceVariant,
                     fontSize = 14.sp
@@ -162,15 +169,27 @@ fun HomeScreen(
                         onFavorito = { viewModel.cambiarFavorito(circuito) },
                         onDuplicar = {
                             viewModel.duplicar(circuito)
-                            Toast.makeText(context, "Copia creada", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(StringsR.string.home_toast_duplicated),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         },
                         onCompartir = {
                             copiarAlPortapapeles(context, viewModel.codigoDe(circuito))
-                            Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(StringsR.string.home_toast_code_copied),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         },
                         onBorrar = {
                             viewModel.borrar(circuito)
-                            Toast.makeText(context, "Circuito borrado", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                context.getString(StringsR.string.home_toast_deleted),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                     )
                 }
@@ -226,7 +245,11 @@ private fun CircuitoFila(
             IconButton(onClick = onFavorito) {
                 Icon(
                     imageVector = Icons.Filled.Star,
-                    contentDescription = if (circuito.favorito) "Quitar de favoritos" else "Marcar como favorito",
+                    contentDescription = if (circuito.favorito) {
+                        stringResource(StringsR.string.home_favorite_remove)
+                    } else {
+                        stringResource(StringsR.string.home_favorite_add)
+                    },
                     tint = if (circuito.favorito) CircuitColors.Amber else CircuitColors.OnSurfaceDisabled
                 )
             }
@@ -234,7 +257,7 @@ private fun CircuitoFila(
                 IconButton(onClick = { menuAbierto = true }) {
                     Icon(
                         imageVector = Icons.Filled.MoreVert,
-                        contentDescription = "Más acciones",
+                        contentDescription = stringResource(StringsR.string.home_more_actions),
                         tint = CircuitColors.OnSurfaceVariant
                     )
                 }
@@ -243,14 +266,14 @@ private fun CircuitoFila(
                     onDismissRequest = { menuAbierto = false }
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Duplicar") },
+                        text = { Text(stringResource(StringsR.string.home_menu_duplicate)) },
                         onClick = {
                             menuAbierto = false
                             onDuplicar()
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Compartir código") },
+                        text = { Text(stringResource(StringsR.string.home_menu_share_code)) },
                         leadingIcon = {
                             Icon(Icons.Filled.Share, contentDescription = null)
                         },
@@ -260,7 +283,7 @@ private fun CircuitoFila(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Borrar") },
+                        text = { Text(stringResource(StringsR.string.home_menu_delete)) },
                         leadingIcon = {
                             Icon(Icons.Filled.Delete, contentDescription = null)
                         },
@@ -289,5 +312,10 @@ private fun leerDescripcion(circuito: CircuitEntity): String =
 private fun copiarAlPortapapeles(context: Context, texto: String) {
     val clipboard =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Circuito CN1", texto))
+    clipboard.setPrimaryClip(
+        ClipData.newPlainText(
+            context.getString(StringsR.string.home_clipboard_label),
+            texto
+        )
+    )
 }

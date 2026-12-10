@@ -1,7 +1,6 @@
 package com.circuitnexus.core.data.db
 
 import com.circuitnexus.core.data.codec.CircuitCodec
-import com.circuitnexus.core.data.codec.EjemplosCircuitos
 import com.circuitnexus.core.data.model.CircuitModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.decodeFromString
@@ -37,8 +36,10 @@ class CircuitRepository(private val dao: CircuitDao) {
         )
     }
 
-    suspend fun duplicar(circuito: CircuitEntity): Long {
-        val modelo = leerModelo(circuito).copy(nombre = "Copia de ${circuito.nombre}")
+    // El nombre de la copia lo pone quien llama (ya resuelto en el idioma
+    // de la app): el repositorio no pone textos de usuario.
+    suspend fun duplicar(circuito: CircuitEntity, nombreCopia: String): Long {
+        val modelo = leerModelo(circuito).copy(nombre = nombreCopia)
         val ahora = System.currentTimeMillis()
         return dao.insert(
             CircuitEntity(
@@ -64,10 +65,11 @@ class CircuitRepository(private val dao: CircuitDao) {
     }
 
     // La primera vez que se abre la app, la mesa no está vacía:
-    // aparecen los 3 ejemplos para tocar y aprender.
-    suspend fun sembrarEjemplosSiVacio() {
+    // aparecen los 3 ejemplos para tocar y aprender. Los modelos ya
+    // vienen resueltos en el idioma de la app (los resuelve el ViewModel).
+    suspend fun sembrarEjemplosSiVacio(modelos: List<CircuitModel>) {
         if (dao.count() == 0) {
-            EjemplosCircuitos.ejemplos.forEach { crearDesdeModelo(it) }
+            modelos.forEach { crearDesdeModelo(it) }
         }
     }
 

@@ -32,10 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
 import com.circuitnexus.core.ui.components.InfoRow
 import com.circuitnexus.core.ui.theme.CircuitColors
@@ -44,6 +46,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 // Detalle de un circuito: su información y sus acciones.
 // La mesa de trabajo real (el canvas) llega en la Fase 2.
+// Todos los textos vienen de core:strings (stringResource).
 @Composable
 fun CircuitDetailScreen(
     circuitoId: Long,
@@ -67,12 +70,12 @@ fun CircuitDetailScreen(
             IconButton(onClick = onVolver) {
                 Icon(
                     imageVector = Icons.Filled.ArrowBack,
-                    contentDescription = "Volver",
+                    contentDescription = stringResource(StringsR.string.detail_back),
                     tint = CircuitColors.OnSurface
                 )
             }
             Text(
-                text = circuito?.nombre ?: "Cargando…",
+                text = circuito?.nombre ?: stringResource(StringsR.string.detail_loading),
                 color = CircuitColors.OnSurface,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
@@ -82,7 +85,11 @@ fun CircuitDetailScreen(
                 IconButton(onClick = { viewModel.cambiarFavorito(circuito!!) }) {
                     Icon(
                         imageVector = Icons.Filled.Star,
-                        contentDescription = if (circuito!!.favorito) "Quitar de favoritos" else "Marcar como favorito",
+                        contentDescription = if (circuito!!.favorito) {
+                            stringResource(StringsR.string.home_favorite_remove)
+                        } else {
+                            stringResource(StringsR.string.home_favorite_add)
+                        },
                         tint = if (circuito!!.favorito) CircuitColors.Amber else CircuitColors.OnSurfaceDisabled
                     )
                 }
@@ -92,7 +99,7 @@ fun CircuitDetailScreen(
         val actual = circuito ?: return@Column
         val descripcion = leerDescripcion(actual)
         if (descripcion.isNotBlank()) {
-            CircuitCard(title = "De qué trata") {
+            CircuitCard(title = stringResource(StringsR.string.detail_about_title)) {
                 Text(
                     text = descripcion,
                     color = CircuitColors.OnSurfaceVariant,
@@ -101,19 +108,36 @@ fun CircuitDetailScreen(
             }
         }
 
-        CircuitCard(title = "Información") {
-            InfoRow("Creado", formatearFecha(actual.creadoEn))
-            InfoRow("Modificado", formatearFecha(actual.modificadoEn))
-            InfoRow("Piezas", "0")
-            InfoRow("Cables", "0")
-            InfoRow("Favorito", if (actual.favorito) "Sí" else "No")
+        CircuitCard(title = stringResource(StringsR.string.detail_info_title)) {
+            InfoRow(
+                stringResource(StringsR.string.detail_info_created),
+                formatearFecha(actual.creadoEn)
+            )
+            InfoRow(
+                stringResource(StringsR.string.detail_info_modified),
+                formatearFecha(actual.modificadoEn)
+            )
+            InfoRow(stringResource(StringsR.string.detail_info_parts), "0")
+            InfoRow(stringResource(StringsR.string.detail_info_wires), "0")
+            InfoRow(
+                stringResource(StringsR.string.detail_info_favorite),
+                if (actual.favorito) {
+                    stringResource(StringsR.string.detail_yes)
+                } else {
+                    stringResource(StringsR.string.detail_no)
+                }
+            )
         }
 
-        CircuitCard(title = "Acciones") {
+        CircuitCard(title = stringResource(StringsR.string.detail_actions_title)) {
             Button(
                 onClick = {
                     copiarAlPortapapeles(context, viewModel.codigoDe(actual))
-                    Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(StringsR.string.home_toast_code_copied),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CircuitColors.Emerald,
@@ -124,7 +148,7 @@ fun CircuitDetailScreen(
             ) {
                 Icon(Icons.Filled.Share, contentDescription = null)
                 Text(
-                    text = "Compartir código",
+                    text = stringResource(StringsR.string.detail_share_code),
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(vertical = 4.dp)
                 )
@@ -132,25 +156,32 @@ fun CircuitDetailScreen(
             OutlinedButton(
                 onClick = {
                     viewModel.duplicar(actual)
-                    Toast.makeText(context, "Copia creada en Mis Circuitos", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(StringsR.string.detail_toast_duplicated),
+                        Toast.LENGTH_SHORT
+                    ).show()
                     onVolver()
                 },
                 shape = PillShape,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Duplicar este circuito")
+                Text(stringResource(StringsR.string.detail_duplicate))
             }
             TextButton(
                 onClick = { mostrarConfirmacion = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Borrar este circuito", color = CircuitColors.Coral)
+                Text(
+                    stringResource(StringsR.string.detail_delete),
+                    color = CircuitColors.Coral
+                )
             }
         }
 
-        CircuitCard(title = "La mesa llega pronto") {
+        CircuitCard(title = stringResource(StringsR.string.detail_workbench_title)) {
             Text(
-                text = "En la Fase 2 podrás abrir este circuito en la mesa y ponerle piezas con el dedo. Por ahora aquí ves su información.",
+                text = stringResource(StringsR.string.detail_workbench_body),
                 color = CircuitColors.OnSurfaceVariant,
                 fontSize = 14.sp
             )
@@ -160,23 +191,30 @@ fun CircuitDetailScreen(
     if (mostrarConfirmacion && circuito != null) {
         AlertDialog(
             onDismissRequest = { mostrarConfirmacion = false },
-            title = { Text("¿Borrar este circuito?") },
-            text = { Text("Se borra para siempre de este teléfono.") },
+            title = { Text(stringResource(StringsR.string.detail_delete_title)) },
+            text = { Text(stringResource(StringsR.string.detail_delete_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         mostrarConfirmacion = false
                         viewModel.borrar(circuito!!)
-                        Toast.makeText(context, "Circuito borrado", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(StringsR.string.home_toast_deleted),
+                            Toast.LENGTH_SHORT
+                        ).show()
                         onVolver()
                     }
                 ) {
-                    Text("Borrar", color = CircuitColors.Coral)
+                    Text(
+                        stringResource(StringsR.string.detail_delete_confirm),
+                        color = CircuitColors.Coral
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { mostrarConfirmacion = false }) {
-                    Text("Cancelar")
+                    Text(stringResource(StringsR.string.detail_delete_cancel))
                 }
             }
         )
@@ -195,5 +233,10 @@ private fun leerDescripcion(circuito: com.circuitnexus.core.data.db.CircuitEntit
 private fun copiarAlPortapapeles(context: Context, texto: String) {
     val clipboard =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Circuito CN1", texto))
+    clipboard.setPrimaryClip(
+        ClipData.newPlainText(
+            context.getString(StringsR.string.home_clipboard_label),
+            texto
+        )
+    )
 }

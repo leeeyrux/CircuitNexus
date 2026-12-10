@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
@@ -21,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.GlassBar
 import com.circuitnexus.core.ui.components.GlassTab
 import com.circuitnexus.core.ui.components.SparkleButton
@@ -74,11 +76,11 @@ fun CircuitNexusApp() {
     }
 
     val tabs = listOf(
-        GlassTab("Mesa", Icons.Filled.GridView),
-        GlassTab("Circuitos", Icons.Filled.Folder),
-        GlassTab("Instrumentos", Icons.Filled.Speed),
-        GlassTab("Aprender", Icons.Filled.School),
-        GlassTab("Ajustes", Icons.Filled.Settings)
+        GlassTab(stringResource(StringsR.string.tab_mesa), Icons.Filled.GridView),
+        GlassTab(stringResource(StringsR.string.tab_circuitos), Icons.Filled.Folder),
+        GlassTab(stringResource(StringsR.string.tab_instrumentos), Icons.Filled.Speed),
+        GlassTab(stringResource(StringsR.string.tab_aprender), Icons.Filled.School),
+        GlassTab(stringResource(StringsR.string.tab_ajustes), Icons.Filled.Settings)
     )
 
     fun irA(ruta: Any) {

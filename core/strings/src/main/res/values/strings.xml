@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  core:strings — TODOS los textos que ve el usuario viven aquí.
+  Ninguna pantalla, ViewModel ni codec pone texto en español a mano:
+  cada texto es una clave de este archivo y se usa con stringResource()
+  (o getString() fuera de un Composable).
+
+  Idiomas (modelo HyperNexus): el español es el idioma por defecto
+  (values/strings.xml). Para añadir un idioma se crea values-en/,
+  values-pt/ o values-fr/ con LAS MISMAS claves y los textos traducidos.
+  El selector de idioma vive en Ajustes (Fase 1 v2: solo muestra
+  "Español"; las traducciones llegan después).
+-->
+<resources>
+    <!-- App -->
+    <string name="app_name" translatable="false">CircuitNexus</string>
+
+    <!-- Pestañas (barra inferior) -->
+    <string name="tab_mesa">Mesa</string>
+    <string name="tab_circuitos">Circuitos</string>
+    <string name="tab_instrumentos">Instrumentos</string>
+    <string name="tab_aprender">Aprender</string>
+    <string name="tab_ajustes">Ajustes</string>
+
+    <!-- Home: Mis Circuitos -->
+    <string name="home_title">Mis Circuitos</string>
+    <string name="home_subtitle">Tus circuitos, en este teléfono</string>
+    <string name="home_search_hint">Buscar un circuito…</string>
+    <string name="home_new_circuit">+ Empezar Nuevo Circuito</string>
+    <string name="home_new_circuit_name">Mi circuito %1$d</string>
+    <string name="home_copy_name_prefix">Copia de %1$s</string>
+    <string name="home_empty_title">Nada por aquí</string>
+    <string name="home_empty_no_circuits">Todavía no tienes circuitos. Toca el botón verde para crear el primero.</string>
+    <string name="home_empty_no_results">No encontré nada con ese nombre.</string>
+    <string name="home_toast_created">Circuito creado</string>
+    <string name="home_toast_duplicated">Copia creada</string>
+    <string name="home_toast_code_copied">Código copiado</string>
+    <string name="home_toast_deleted">Circuito borrado</string>
+    <string name="home_toast_example_saved">Ejemplo guardado en Mis Circuitos</string>
+    <string name="home_favorite_add">Marcar como favorito</string>
+    <string name="home_favorite_remove">Quitar de favoritos</string>
+    <string name="home_more_actions">Más acciones</string>
+    <string name="home_menu_duplicate">Duplicar</string>
+    <string name="home_menu_share_code">Compartir código</string>
+    <string name="home_menu_delete">Borrar</string>
+    <string name="home_clipboard_label">Circuito CN1</string>
+
+    <!-- Detalle de un circuito -->
+    <string name="detail_loading">Cargando…</string>
+    <string name="detail_back">Volver</string>
+    <string name="detail_about_title">De qué trata</string>
+    <string name="detail_info_title">Información</string>
+    <string name="detail_info_created">Creado</string>
+    <string name="detail_info_modified">Modificado</string>
+    <string name="detail_info_parts">Piezas</string>
+    <string name="detail_info_wires">Cables</string>
+    <string name="detail_info_favorite">Favorito</string>
+    <string name="detail_yes">Sí</string>
+    <string name="detail_no">No</string>
+    <string name="detail_actions_title">Acciones</string>
+    <string name="detail_share_code">Compartir código</string>
+    <string name="detail_duplicate">Duplicar este circuito</string>
+    <string name="detail_delete">Borrar este circuito</string>
+    <string name="detail_workbench_title">La mesa llega pronto</string>
+    <string name="detail_workbench_body">En la Fase 2 podrás abrir este circuito en la mesa y ponerle piezas con el dedo. Por ahora aquí ves su información.</string>
+    <string name="detail_delete_title">¿Borrar este circuito?</string>
+    <string name="detail_delete_body">Se borra para siempre de este teléfono.</string>
+    <string name="detail_delete_confirm">Borrar</string>
+    <string name="detail_delete_cancel">Cancelar</string>
+    <string name="detail_toast_duplicated">Copia creada en Mis Circuitos</string>
+
+    <!-- Ejemplos (galería, pestaña Circuitos) -->
+    <string name="examples_title">Circuitos de ejemplo</string>
+    <string name="examples_subtitle">Empieza por uno y luego hazlo tuyo</string>
+    <string name="examples_use">Usar este ejemplo</string>
+    <string name="example_led_name">LED que parpadea</string>
+    <string name="example_led_description">Un LED que se enciende y se apaga solo, con el Cerebro de Pulsos.</string>
+    <string name="example_alarm_name">Alarma con 555</string>
+    <string name="example_alarm_description">Un zumbador que suena cuando se abre la puerta.</string>
+    <string name="example_traffic_name">Semáforo</string>
+    <string name="example_traffic_description">Tres luces que cambian como un semáforo de verdad.</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_sounds">Sonidos</string>
+    <string name="settings_sounds_subtitle">Clics suaves al conectar</string>
+    <string name="settings_vibration">Vibración al conectar</string>
+    <string name="settings_vibration_subtitle">Pequeña vibración al unir pines</string>
+    <string name="settings_grid">Mostrar cuadrícula</string>
+    <string name="settings_grid_subtitle">Puntos guía para alinear piezas</string>
+    <string name="settings_saved_title">Tus ajustes se guardan solos</string>
+    <string name="settings_saved_body">Lo que cambies aquí se queda guardado en este teléfono, aunque cierres la app.</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_current_label">Idioma actual</string>
+    <string name="settings_language_current">Español</string>
+    <string name="settings_language_soon">Más idiomas próximamente</string>
+
+    <!-- Instrumentos (demo, contenido real en Fase 4) -->
+    <string name="instruments_title">Instrumentos</string>
+    <string name="instruments_multimeter">Multímetro</string>
+    <string name="instruments_live">Medición en vivo</string>
+    <string name="instruments_live_subtitle">Voltaje y corriente al instante</string>
+    <string name="instruments_hold" translatable="false">HOLD</string>
+    <string name="instruments_hold_subtitle">Congela la lectura</string>
+    <string name="instruments_mode">Modo</string>
+    <string name="instruments_mode_dc" translatable="false">DC</string>
+    <string name="instruments_mode_ac" translatable="false">AC</string>
+    <string name="instruments_oscilloscope_title">El osciloscopio llega en la Fase 4</string>
+    <string name="instruments_oscilloscope_body">Aquí verás las señales de tus circuitos, como la onda del Cerebro de Pulsos.</string>
+
+    <!-- Aprender (demo, contenido real en Fase 5) -->
+    <string name="learn_title">Aprender</string>
+    <string name="learn_what_is_circuit">Qué es un circuito</string>
+    <string name="learn_ohms_law">La ley de Ohm</string>
+    <string name="learn_lesson_number">Lección %1$d</string>
+    <string name="learn_lessons_title">Las lecciones llegan en la Fase 5</string>
+    <string name="learn_lessons_body">Tutoriales paso a paso y retos guiados, con analogías simples como en los videos.</string>
+
+    <!-- Errores del código CN1: (el codec solo dice QUÉ falló; el texto
+         para mostrarlo lo resuelve la pantalla con codecErrorStringRes) -->
+    <string name="codec_not_a_code">Ese código no es un código de Circuit Nexus</string>
+    <string name="codec_empty">Ese código está vacío</string>
+    <string name="codec_unreadable">Ese código no se puede leer</string>
+    <string name="codec_wrong_version">Ese código es de otra versión de Circuit Nexus</string>
+</resources>

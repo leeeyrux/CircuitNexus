@@ -39,6 +39,7 @@ android {
 
 dependencies {
     implementation(project(":core:ui"))
+    implementation(project(":core:strings"))
     implementation(project(":core:data"))
     implementation(project(":core:simulation"))
     implementation(project(":core:common"))

@@ -7,9 +7,18 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.Base64
 
-// El código no se pudo leer (vacío, sin prefijo, base64 roto, JSON roto
-// o versión que no es la actual). El mensaje es para mostrarlo tal cual.
-class CircuitCodecException(mensaje: String) : Exception(mensaje)
+// El código no se pudo leer. El codec es Kotlin puro (sin Android) y no
+// pone el texto del error: solo dice QUÉ falló (CodecError). El texto
+// para mostrarlo vive en core:strings y lo resuelve la pantalla que
+// muestra el error (ver codecErrorStringRes en feature/home, Fase 6).
+enum class CodecError {
+    NO_ES_CODIGO,
+    VACIO,
+    ILEGIBLE,
+    OTRA_VERSION
+}
+
+class CircuitCodecException(val error: CodecError) : Exception(error.name)
 
 // Código CN1: para compartir un circuito, como los códigos HN2 de HyperNexus.
 // Formato: "CN1:" + base64 (URL, sin relleno) del JSON del modelo.
@@ -32,25 +41,25 @@ object CircuitCodec {
     fun decode(codigo: String): CircuitModel {
         val limpio = codigo.trim()
         if (!limpio.startsWith(PREFIJO)) {
-            throw CircuitCodecException("Ese código no es un código de Circuit Nexus")
+            throw CircuitCodecException(CodecError.NO_ES_CODIGO)
         }
         val base64 = limpio.removePrefix(PREFIJO)
         if (base64.isBlank()) {
-            throw CircuitCodecException("Ese código está vacío")
+            throw CircuitCodecException(CodecError.VACIO)
         }
         val bytes = try {
             Base64.getUrlDecoder().decode(base64)
         } catch (e: IllegalArgumentException) {
-            throw CircuitCodecException("Ese código no se puede leer")
+            throw CircuitCodecException(CodecError.ILEGIBLE)
         }
         val texto = String(bytes, Charsets.UTF_8)
         val modelo = try {
             json.decodeFromString<CircuitModel>(texto)
         } catch (e: Exception) {
-            throw CircuitCodecException("Ese código no se puede leer")
+            throw CircuitCodecException(CodecError.ILEGIBLE)
         }
         if (modelo.version != CircuitModelVersion.ACTUAL) {
-            throw CircuitCodecException("Ese código es de otra versión de Circuit Nexus")
+            throw CircuitCodecException(CodecError.OTRA_VERSION)
         }
         return modelo
     }

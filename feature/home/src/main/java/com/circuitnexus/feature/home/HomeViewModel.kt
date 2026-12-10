@@ -1,10 +1,14 @@
 package com.circuitnexus.feature.home
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.circuitnexus.core.data.codec.EjemploDef
+import com.circuitnexus.core.data.codec.EjemplosCircuitos
 import com.circuitnexus.core.data.db.CircuitEntity
 import com.circuitnexus.core.data.db.CircuitRepository
 import com.circuitnexus.core.data.model.CircuitModel
+import com.circuitnexus.core.strings.R as StringsR
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -15,7 +19,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 // "Mis Circuitos": la lista, la búsqueda y las acciones de cada circuito.
-class HomeViewModel(private val repository: CircuitRepository) : ViewModel() {
+// Los nombres que se crean aquí (circuito nuevo, copia, ejemplos) se
+// resuelven con getString(): ningún texto de usuario vive en el ViewModel.
+class HomeViewModel(
+    private val repository: CircuitRepository,
+    private val context: Context
+) : ViewModel() {
 
     private val _busqueda = MutableStateFlow("")
     val busqueda: StateFlow<String> = _busqueda.asStateFlow()
@@ -30,7 +39,13 @@ class HomeViewModel(private val repository: CircuitRepository) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            repository.sembrarEjemplosSiVacio()
+            val modelos = EjemplosCircuitos.ejemplos.map {
+                CircuitModel(
+                    nombre = context.getString(it.nombreRes),
+                    descripcion = context.getString(it.descripcionRes)
+                )
+            }
+            repository.sembrarEjemplosSiVacio(modelos)
         }
     }
 
@@ -43,13 +58,18 @@ class HomeViewModel(private val repository: CircuitRepository) : ViewModel() {
     fun crearCircuito() {
         viewModelScope.launch {
             val total = repository.contar()
-            repository.crear(nombre = "Mi circuito ${total + 1}")
+            repository.crear(
+                nombre = context.getString(StringsR.string.home_new_circuit_name, total + 1)
+            )
         }
     }
 
     fun duplicar(circuito: CircuitEntity) {
         viewModelScope.launch {
-            repository.duplicar(circuito)
+            repository.duplicar(
+                circuito,
+                context.getString(StringsR.string.home_copy_name_prefix, circuito.nombre)
+            )
         }
     }
 
@@ -66,9 +86,14 @@ class HomeViewModel(private val repository: CircuitRepository) : ViewModel() {
     }
 
     // Copia de un ejemplo de la galería a "Mis Circuitos".
-    fun usarEjemplo(modelo: CircuitModel) {
+    fun usarEjemplo(ejemplo: EjemploDef) {
         viewModelScope.launch {
-            repository.crearDesdeModelo(modelo)
+            repository.crearDesdeModelo(
+                CircuitModel(
+                    nombre = context.getString(ejemplo.nombreRes),
+                    descripcion = context.getString(ejemplo.descripcionRes)
+                )
+            )
         }
     }
 

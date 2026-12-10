@@ -1,5 +1,7 @@
 package com.circuitnexus.feature.settings
 
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,16 +12,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
+import com.circuitnexus.core.ui.components.InfoRow
 import com.circuitnexus.core.ui.components.IosSwitchRow
 import com.circuitnexus.core.ui.theme.CircuitColors
 import org.koin.compose.viewmodel.koinViewModel
 
-// Ajustes (pestaña Ajustes): los 3 interruptores, guardados en DataStore.
+// Ajustes (pestaña Ajustes): los 3 interruptores, guardados en DataStore,
+// y la fila de idioma. Todos los textos vienen de core:strings.
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = koinViewModel()
@@ -27,6 +34,7 @@ fun SettingsScreen(
     val sonidos by viewModel.sonidos.collectAsStateWithLifecycle()
     val vibracion by viewModel.vibracion.collectAsStateWithLifecycle()
     val cuadricula by viewModel.cuadricula.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -37,38 +45,56 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Ajustes",
+            text = stringResource(StringsR.string.settings_title),
             color = CircuitColors.OnSurface,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
 
-        CircuitCard(title = "Ajustes") {
+        CircuitCard(title = stringResource(StringsR.string.settings_title)) {
             IosSwitchRow(
-                "Sonidos",
-                "Clics suaves al conectar",
+                stringResource(StringsR.string.settings_sounds),
+                stringResource(StringsR.string.settings_sounds_subtitle),
                 sonidos,
                 onCheckedChange = { viewModel.setSonidos(it) }
             )
             IosSwitchRow(
-                "Vibración al conectar",
-                "Pequeña vibración al unir pines",
+                stringResource(StringsR.string.settings_vibration),
+                stringResource(StringsR.string.settings_vibration_subtitle),
                 vibracion,
                 onCheckedChange = { viewModel.setVibracion(it) }
             )
             IosSwitchRow(
-                "Mostrar cuadrícula",
-                "Puntos guía para alinear piezas",
+                stringResource(StringsR.string.settings_grid),
+                stringResource(StringsR.string.settings_grid_subtitle),
                 cuadricula,
                 onCheckedChange = { viewModel.setCuadricula(it) }
             )
         }
 
-        CircuitCard(title = "Tus ajustes se guardan solos") {
+        CircuitCard(title = stringResource(StringsR.string.settings_saved_title)) {
             Text(
-                text = "Lo que cambies aquí se queda guardado en este teléfono, aunque cierres la app.",
+                text = stringResource(StringsR.string.settings_saved_body),
                 color = CircuitColors.OnSurfaceVariant,
                 fontSize = 14.sp
+            )
+        }
+
+        // Idioma: el selector vive en Ajustes (decisión 9 dic 2026).
+        // Por ahora solo existe el español: al tocar la fila avisa que
+        // vendrán más idiomas. Las traducciones (EN/PT/FR) llegan después
+        // como values-en/, values-pt/ y values-fr/ en core:strings.
+        CircuitCard(title = stringResource(StringsR.string.settings_language)) {
+            InfoRow(
+                label = stringResource(StringsR.string.settings_language_current_label),
+                value = stringResource(StringsR.string.settings_language_current),
+                modifier = Modifier.clickable {
+                    Toast.makeText(
+                        context,
+                        context.getString(StringsR.string.settings_language_soon),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             )
         }
     }

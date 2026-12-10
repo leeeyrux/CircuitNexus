@@ -16,6 +16,7 @@ rootProject.name = "CircuitNexus"
 include(":app")
 include(":core:ui")
 include(":core:data")
+include(":core:strings")
 include(":core:simulation")
 include(":core:common")
 include(":feature:home")

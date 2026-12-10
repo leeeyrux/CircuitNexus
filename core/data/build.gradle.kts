@@ -22,6 +22,7 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(project(":core:strings"))
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     // Room 3.0.3 exige un driver SQLite explícito (AndroidSQLiteDriver).
@@ -29,6 +30,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
     // Koin: el módulo de datos (dataModule) usa androidContext().
+    implementation(platform(libs.koin.bom))
     implementation(libs.koin.core)
     implementation(libs.koin.android)
 

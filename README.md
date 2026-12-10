@@ -12,6 +12,12 @@
 - **Navegación + DI (`app`):** NavHost con rutas con tipos (Navigation Compose 2.10.2); la GlassBar cambia de pestaña. Koin con módulos por capa (`dataModule`, `homeModule`, `settingsModule`). La pantalla de demostración de Fase 0 (DemoScreen) está borrada.
 - La mesa de trabajo (canvas) es la Fase 2: el detalle del circuito lo dice claro por ahora.
 
+## Fase 1 v2 (9 dic 2026): Koin BOM + módulo de textos
+
+- **Koin BOM en `core:data` — CORREGIDO.** La v1 falló en Actions (`Could not find io.insert-koin:koin-core:.` y `koin-android:.`, versión vacía): `core:data` declaraba `koin-core` y `koin-android` sin la plataforma del BOM de Koin, y esas entradas del catálogo no llevan versión (la versión la pone el BOM). Se añadió `implementation(platform(libs.koin.bom))` en `core:data`, y se auditó el resto: todos los módulos que usan artefactos Koin o Compose ya declaran su plataforma.
+- **Nuevo módulo `core:strings` (regla desde ahora).** TODOS los textos que ve el usuario viven en `core/strings/src/main/res/values/strings.xml` (español, 92 claves): pantallas, pestañas, Toasts, nombres y descripciones de los ejemplos, errores del código CN1: y `app_name`. Las pantallas usan `stringResource(...)` con el alias `import com.circuitnexus.core.strings.R as StringsR`; fuera de un Composable se usa `getString()`. Los ejemplos apuntan a claves (`EjemploDef.nombreRes/descripcionRes`) y el codec solo dice QUÉ falló (`CodecError`); el texto lo resuelve la pantalla (`codecErrorStringRes`, Fase 6). No se tocó el flag `nonTransitiveRClass`: se usa el alias.
+- **Idioma (decisión 9 dic 2026).** El selector de idioma vive en Ajustes. En esta v2 es solo una fila "Idioma" que muestra "Español": al tocarla avisa "Más idiomas próximamente" (todavía no hay selector porque solo existe ES). Las traducciones (EN/PT/FR, modelo HyperNexus) llegan después como `values-en/`, `values-pt/` y `values-fr/` en `core:strings`, con LAS MISMAS claves.
+
 ## Stack (verificado 9 dic 2026)
 
 | Pieza | Versión |
@@ -54,6 +60,7 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 - **Kotlin integrado de AGP 9 (built-in) — CORREGIDO en v2.** La v1 falló en Actions porque `org.jetbrains.kotlin.android` ya NO se puede aplicar con AGP 9.4.1 (no era un aviso, es un error). La v2 lo quita de todos los módulos, de la raíz y del catálogo, y usa `kotlin { compilerOptions { jvmTarget = JVM_21 } }` + `compileSdk { version = release(37) }`, según la guía oficial de migración de Google. Los plugins de Compose y de serialización (2.5.0) siguen declarándose y son los que fijan KGP 2.5.0.
 - **KSP 2.3.12:** KSP 2.x ya no va atado a la versión de Kotlin; 2.3.12 es la versión que se usa con Kotlin 2.5.0.
 - **compileSdk 37.1 — CORREGIDO en v3.** Compose 1.13.1 exige compilar contra API 37.1 o superior (lo comprueba `checkAarMetadata`). Todos los módulos usan `compileSdk { version = release(37) { minorApiLevel = 1 } }`. targetSdk se queda en 37 y minSdk en 26. AGP instala la plataforma 37.1 en CI automáticamente.
+- **Koin BOM: cada módulo que usa Koin o Compose debe declarar su plataforma.** Las entradas `koin-core`, `koin-android`, `koin-androidx-compose` y los artefactos de Compose no llevan versión en el catálogo: la versión la pone el BOM (`platform(...)`). Si un módulo declara el artefacto sin la plataforma, Gradle resuelve versión vacía y el build falla (`Could not find io.insert-koin:koin-core:.`). Le pasó a `core:data` en la Fase 1 v1; auditado en v2: todos los módulos la declaran.
 - **Iconos extendidos — CORREGIDO en v3.** Folder, GridView, School y Speed no están en material-icons-core sino en material-icons-extended (añadido al catálogo y a app; versión gestionada por el BOM). Además, `IosSwitchRow` tiene `modifier` como último parámetro, así que sus llamadas deben pasar `onCheckedChange` nombrado, no como lambda final.
 
 ## Checklist de Fase 0
@@ -74,3 +81,4 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 - [ ] Los 3 interruptores de Ajustes se quedan como los dejaste al volver a abrir.
 - [ ] El logo nuevo se ve nítido en el launcher.
 - [ ] Las 5 pestañas cambian de pantalla; el detalle vuelve atrás.
+- [ ] En Ajustes, la fila "Idioma" muestra "Español" y al tocarla avisa que vendrán más idiomas.
