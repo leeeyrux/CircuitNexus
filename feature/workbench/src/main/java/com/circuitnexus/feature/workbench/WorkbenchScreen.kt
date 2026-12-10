@@ -37,8 +37,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.ln
+import kotlin.math.pow
 import com.circuitnexus.core.data.model.ComponenteData
 import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
@@ -396,14 +396,19 @@ fun WorkbenchScreen(
         }
 
         // Panel rápido de la pieza elegida, con sus valores en
-        // vivo (voltaje y corriente reales, sin jerga).
+        // vivo (voltaje, corriente y potencia reales, sin jerga).
         if (seleccionada != null && defSeleccionada != null) {
             val medido = estado.simulacion?.piezas?.get(seleccionada.id)
             val textoMedicion = medido?.let {
                 stringResource(
                     StringsR.string.sim_live_value,
                     formatearDecimal(it.voltajeVoltios),
-                    formatearMiliamperios(it.corrienteAmperios)
+                    formatearMiliamperios(it.corrienteAmperios),
+                    formatearPotencia(
+                        it.voltajeVoltios * it.corrienteAmperios,
+                        stringResource(StringsR.string.wb_unit_milliwatt),
+                        stringResource(StringsR.string.wb_unit_watt)
+                    )
                 )
             }
             PanelAjustes(
@@ -487,9 +492,8 @@ private fun textoValorParte(parte: ComponenteData, def: ParteDef?): String {
                 StringsR.string.wb_switch_off
             }
         )
-        TipoAjuste.DESLIZADOR -> {
-            val unidad = stringResource(def.unidadRes)
-            "${formatearValor(parte.valor)} $unidad"
+        TipoAjuste.PERILLA -> {
+            textoValorPerilla(parte, def)
         }
     }
 }
@@ -538,25 +542,24 @@ private fun PanelAjustes(
             )
         }
         when (def.ajuste) {
-            TipoAjuste.DESLIZADOR -> {
-                val unidad = stringResource(def.unidadRes)
-                Text(
-                    text = "${formatearValor(parte.valor)} $unidad",
-                    color = CircuitColors.Emerald,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Slider(
-                    value = parte.valor,
-                    onValueChange = { viewModel.ajustarValor(it) },
-                    onValueChangeFinished = { viewModel.terminarAjuste() },
-                    valueRange = def.valorMin..def.valorMax,
-                    colors = SliderDefaults.colors(
-                        thumbColor = CircuitColors.Emerald,
-                        activeTrackColor = CircuitColors.Emerald,
-                        inactiveTrackColor = CircuitColors.SurfaceAlt
+            TipoAjuste.PERILLA -> {
+                // La perilla, centrada: gira con el dedo y cambia el
+                // valor fino y continuo (5,0 V sí se alcanza; la
+                // resistencia va en escala logarítmica y llega a
+                // 10 kΩ). Al soltar, el valor queda guardado.
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Perilla(
+                        fraccion = fraccionDeValor(def, parte.valor),
+                        onFraccionChange = { fraccion ->
+                            viewModel.ajustarValor(valorDeFraccion(def, fraccion))
+                        },
+                        onCambioTerminado = { viewModel.terminarAjuste() },
+                        textoValor = textoValorPerilla(parte, def)
                     )
-                )
+                }
             }
             TipoAjuste.COLOR -> {
                 Row(
@@ -610,6 +613,53 @@ private fun formatearDecimal(valor: Double): String =
 // Amperios a miliamperios, sin decimales si salen enteros (21 mA).
 private fun formatearMiliamperios(amperios: Double): String =
     formatearValor((amperios * 1000.0).toFloat()).replace('.', ',')
+
+// Vatios a milivatios mientras sea menos de 1 W (42 mW), y en
+// vatios con un decimal si es más (1,2 W). Las unidades vienen de
+// core:strings y se pasan como parámetros.
+private fun formatearPotencia(vatios: Double, unidadMiliwatt: String, unidadWatt: String): String {
+    return if (vatios < 1.0) {
+        "${formatearMiliamperios(vatios)} $unidadMiliwatt"
+    } else {
+        "${formatearDecimal(vatios)} $unidadWatt"
+    }
+}
+
+// El valor que muestra la perilla en su centro: la resistencia en
+// su formato (330 Ω, 1 kΩ) y el resto con un decimal (5,0 V).
+// Las unidades se leen de core:strings aquí, en composición.
+@Composable
+private fun textoValorPerilla(parte: ComponenteData, def: ParteDef): String {
+    return if (def.escalaLog) {
+        formatearResistencia(
+            parte.valor,
+            stringResource(StringsR.string.wb_unit_ohm),
+            stringResource(StringsR.string.wb_unit_kiloohm)
+        )
+    } else {
+        "${formatearDecimal(parte.valor.toDouble())} ${stringResource(def.unidadRes)}"
+    }
+}
+
+// Fracción de 0 a 1 de la perilla para un valor: lineal (V, Hz) o
+// logarítmica (Ω, precisa abajo y llega a 10 kΩ).
+private fun fraccionDeValor(def: ParteDef, valor: Float): Float {
+    return if (def.escalaLog) {
+        (ln((valor / def.valorMin).toDouble()) / ln((def.valorMax / def.valorMin).toDouble())).toFloat()
+    } else {
+        (valor - def.valorMin) / (def.valorMax - def.valorMin)
+    }.coerceIn(0f, 1f)
+}
+
+// Valor para una fracción de la perilla (la inversa de arriba).
+private fun valorDeFraccion(def: ParteDef, fraccion: Float): Float {
+    val f = fraccion.coerceIn(0f, 1f)
+    return if (def.escalaLog) {
+        (def.valorMin * (def.valorMax / def.valorMin).toDouble().pow(f.toDouble())).toFloat()
+    } else {
+        def.valorMin + f * (def.valorMax - def.valorMin)
+    }.coerceIn(def.valorMin, def.valorMax)
+}
 
 // La paleta: las 5 piezas al alcance del pulgar. Tocar una la pone
 // en el centro de lo que se ve en el canvas.

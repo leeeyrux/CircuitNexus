@@ -31,7 +31,18 @@ fun formatearValor(valor: Float): String {
     else String.format("%.1f", valor)
 }
 
-// --- Cuadrícula ---
+// Una resistencia bonita: 330 Ω, 1 kΩ, 2,2 kΩ, 10 kΩ (con coma
+// decimal como los demás valores de la app). Las unidades vienen de
+// core:strings y se pasan como parámetros, porque esto no es un
+// Composable y no puede leer recursos.
+fun formatearResistencia(valor: Float, unidadOhm: String, unidadKiloohm: String): String {
+    return if (valor < 1000f) {
+        "${formatearValor(valor)} $unidadOhm"
+    } else {
+        val k = valor / 1000f
+        "${formatearValor(k)} $unidadKiloohm"
+    }
+}
 
 fun DrawScope.dibujarCuadricula(
     escala: Float,
@@ -129,10 +140,12 @@ fun DrawScope.dibujarCables(
     }
 }
 
-// Puntitos de energía por un cable: uno cada 220 px, moviéndose por
-// la polilínea a una velocidad proporcional a la corriente
-// (unos 21 mA dan unos 250 px/s: el cable se recorre en 2-3 s).
-// Si la corriente es negativa, la polilínea se recorre al revés.
+// Puntitos de energía por un cable, estilo PROTO: pequeños y
+// densos (uno cada 90 px), moviéndose por la polilínea a una
+// velocidad proporcional a la corriente (unos 21 mA dan unos
+// 250 px/s: el cable se recorre en 2-3 s). Si la corriente es
+// negativa, la polilínea se recorre al revés. Bien visibles sobre
+// el negro: halo cian + núcleo blanco.
 fun DrawScope.dibujarParticulas(
     puntos: List<Offset>,
     corrienteAmperios: Double,
@@ -143,19 +156,19 @@ fun DrawScope.dibujarParticulas(
     val largo = largoRuta(recorrido)
     if (largo < 10f) return
     val velocidad = 120f + min(abs(corrienteAmperios).toFloat() * 6000f, 600f)
-    val separacion = 220f
+    val separacion = 90f
     val avance = (tiempoMs / 1000f * velocidad) % separacion
     var distancia = avance
     while (distancia < largo) {
         val pos = puntoEnPolilinea(recorrido, distancia)
         drawCircle(
-            color = CircuitColors.Cyan.copy(alpha = 0.35f),
-            radius = 10f,
+            color = CircuitColors.Cyan.copy(alpha = 0.45f),
+            radius = 12f,
             center = pos
         )
         drawCircle(
             color = androidx.compose.ui.graphics.Color.White,
-            radius = 5f,
+            radius = 6f,
             center = pos
         )
         distancia += separacion

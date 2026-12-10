@@ -6,7 +6,7 @@ import com.circuitnexus.core.strings.R as StringsR
 
 // Qué ajuste muestra el panel rápido de cada pieza.
 enum class TipoAjuste {
-    DESLIZADOR, // un valor con mínimo y máximo (Ω, V, Hz)
+    PERILLA, // un valor con mínimo y máximo (Ω, V, Hz), con perilla
     COLOR, // elegir entre 4 colores (LED)
     INTERRUPTOR // encendido o apagado
 }
@@ -34,7 +34,11 @@ data class ParteDef(
     val valorDefecto: Float,
     val valorMin: Float,
     val valorMax: Float,
-    val valorPaso: Float
+    // Paso al que se redondea el valor (0,1 V y 0,1 Hz). La
+    // resistencia no usa paso lineal: es escala logarítmica (10 Ω a
+    // 10 kΩ) y se redondea a 3 cifras significativas en el ViewModel.
+    val valorPaso: Float,
+    val escalaLog: Boolean = false
 )
 
 // Catálogo de las 5 piezas que la app conoce (las de los ejemplos).
@@ -54,13 +58,13 @@ object PartesCatalogo {
         anchoCeldas = 2f,
         altoCeldas = 1f,
         pines = listOf(PinDef("a", 0f, 0.5f), PinDef("b", 2f, 0.5f)),
-        ajuste = TipoAjuste.DESLIZADOR,
+        ajuste = TipoAjuste.PERILLA,
         ajusteNombreRes = StringsR.string.wb_setting_voltage,
         unidadRes = StringsR.string.wb_unit_volt,
         valorDefecto = 9f,
         valorMin = 1.5f,
         valorMax = 12f,
-        valorPaso = 1.5f
+        valorPaso = 0.1f
     )
 
     val resistencia = ParteDef(
@@ -69,13 +73,14 @@ object PartesCatalogo {
         anchoCeldas = 2f,
         altoCeldas = 1f,
         pines = listOf(PinDef("a", 0f, 0.5f), PinDef("b", 2f, 0.5f)),
-        ajuste = TipoAjuste.DESLIZADOR,
+        ajuste = TipoAjuste.PERILLA,
         ajusteNombreRes = StringsR.string.wb_setting_resistance,
         unidadRes = StringsR.string.wb_unit_ohm,
         valorDefecto = 330f,
         valorMin = 10f,
         valorMax = 10000f,
-        valorPaso = 10f
+        valorPaso = 10f,
+        escalaLog = true
     )
 
     val led = ParteDef(
@@ -123,13 +128,13 @@ object PartesCatalogo {
             PinDef("6", 2f, 1.25f),
             PinDef("5", 2f, 1.75f)
         ),
-        ajuste = TipoAjuste.DESLIZADOR,
+        ajuste = TipoAjuste.PERILLA,
         ajusteNombreRes = StringsR.string.wb_setting_speed,
         unidadRes = StringsR.string.wb_unit_hz,
         valorDefecto = 1f,
         valorMin = 1f,
         valorMax = 10f,
-        valorPaso = 1f
+        valorPaso = 0.1f
     )
 
     // El orden en el que salen en la paleta inferior.

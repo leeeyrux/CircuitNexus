@@ -182,6 +182,15 @@ Dos fallos distintos en la v6, sin mezclarlos:
 - **Tests unitarios (`core:simulation`, 10 tests):** serie con ley de Ohm (9 V, 330 Ω, LED → ≈ 21 mA, mismo valor en los 3 cables y en el sentido +→−), LED con 1k (≈ 7 mA, sin peligro), LED directo (peligro), interruptor abierto (0 mA) y cerrado (21 mA), 555 que alterna a 1 Hz (prende/apaga/prende) y sin alimentación (no prende), Semáforo (3 ramas de 21 mA, batería ≈ 63 mA), circuito vacío/sin batería (no se rompe) y modelo acompañante del capacitor (G = 2·C/dt). Además, `verify_fase3.py` transcribe el motor a Python y corre los 6 casos con los mismos números.
 - **Textos:** 4 claves nuevas en `core:strings` (132 en total), todas en español y sin jerga. Sin dependencias nuevas: solo JUnit para los tests del motor (ya estaba en el catálogo) y `feature:workbench` depende ahora de `core:simulation`.
 
+## Fase 3 v8 (10 dic 2026): el motor, arreglado de verdad + perillas estilo PROTO
+
+La v7 salió verde de Build a la primera, pero Lint & Test falló con 6 de 10 tests del motor en rojo, y en el teléfono todos los síntomas apuntaban a lo mismo: "Voltaje: 12,0 V · Corriente: 0 mA", LEDs estáticos aunque el voltaje cambiaba 9↔0 V, sin aviso de peligro al quitar la resistencia y sin partículas. El reloj sí funcionaba (el número cambiaba), así que el problema era el motor, no el tick.
+
+1. **Causa raíz (una línea, `MotorSimulacion.kt`, `voltajePieza`):** devolvía V(b) − V(a), pero la rama del LED define su corriente de "a" a "b" (I = G·(Va − Vb − Vf)), así que el voltaje que enciende el LED es Va − Vb. En serie el LED veía −9 V y nunca llegaba a Vf = 2 V: ninguna rama tenía corriente. Ahora `voltajePieza` devuelve V(a) − V(b). La batería y el 555 se miden aparte y no se tocaron; el panel muestra |V|, así que el número no cambia de magnitud. Lección: la transcripción en Python de la v7 usaba Va − Vb (lo correcto) mientras el Kotlin tenía Vb − Va, y nadie comparó ambas: esta vez `verify_fase3_v8.py` verifica explícitamente que el Kotlin y la transcripción coinciden en ese signo, y la transcripción corre los 10 tests número por número.
+2. **Partículas más densas, estilo PROTO (`DibujoMesa.kt`):** una cada 90 px (antes 220), halo cian más grande y visible. Con corriente real (más de 0,5 mA) aparecen; en pausa se congelan porque el tiempo se congela.
+3. **Perillas estilo PROTO (`Perilla.kt`, reutilizable):** el Slider deprecado se fue (eso quita su warning). Perilla circular de 270° que se gira con el dedo; el valor grande va en el centro. Voltaje 1,5–12 V en pasos de 0,1 V (5,0 V sí se alcanza), frecuencia del 555 1–10 Hz en pasos de 0,1 Hz, resistencia 10–10.000 Ω en escala logarítmica (precisa abajo, llega a 10 kΩ; se muestra como 330 Ω, 1 kΩ, 10 kΩ) y se redondea a 3 cifras significativas al soltar. Al soltar, el valor queda guardado (mismo autosave) y el motor recalcula en vivo.
+4. **Potencia en el panel:** como PROTO, el panel muestra I, V y P ("Voltaje: 2,0 V · Corriente: 21 mA · Potencia: 42 mW"). Las unidades nuevas (mW, W, kΩ) viven en `core:strings` (135 claves en total).
+
 ## Checklist del pulido v6
 
 - [ ] Los dos workflows en verde (Build + Lint & Test).
@@ -202,3 +211,11 @@ Dos fallos distintos en la v6, sin mezclarlos:
 - [ ] Semáforo: las tres luces prenden y la batería lleva unos 63 mA en total.
 - [ ] Pausa: las partículas y el parpadeo se congelan; play: vuelven a moverse.
 - [ ] Las partículas van del + al − y más rápido cuanta más corriente pasa.
+
+## Checklist de la v8
+
+- [ ] Los dos workflows en verde (Build + Lint & Test, con los 10 tests del motor).
+- [ ] El LED parpadea a 1 Hz y más rápido a 10 Hz (la perilla de velocidad llega a 10,0 Hz).
+- [ ] La perilla de voltaje llega a 5,0 V exactos y la de resistencia a 1 kΩ y a 10 kΩ.
+- [ ] El panel muestra la potencia ("Potencia: 42 mW" con 9 V, 330 Ω y LED).
+- [ ] Las partículas se ven densas por los cables y se congelan en pausa.

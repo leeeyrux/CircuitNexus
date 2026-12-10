@@ -30,6 +30,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.round
 import kotlin.math.roundToInt
 
 // Lo que la mesa muestra: el circuito, la cámara, la selección y el
@@ -84,7 +88,7 @@ class WorkbenchViewModel(
     private var gestoEnCurso = false
     private var modoGesto = ModoGesto.NINGUNO
     private var parteArrastradaId: String? = null
-    // Foto del modelo antes de un arrastre de deslizador (para que
+    // Foto del modelo antes de un arrastre de perilla (para que
     // deshacer quite el cambio entero, no cada milímetro).
     private var ajustePendiente: CircuitModel? = null
     // Reloj de la simulación: avanza de 50 ms en 50 ms mientras está
@@ -466,8 +470,11 @@ class WorkbenchViewModel(
 
     // --- Ajustes rápidos de la pieza seleccionada ---
 
-    // El deslizador llama muchas veces: la foto de antes se guarda en
+    // La perilla llama muchas veces: la foto de antes se guarda en
     // el primer cambio y se empuja al deshacer solo al soltar.
+    // Lineal (V, Hz): se redondea al paso de la definición (0,1).
+    // Logarítmica (Ω): se redondea a 3 cifras significativas
+    // (330, 1 kΩ, 2,2 kΩ, 10 kΩ) para que el valor quede limpio.
     fun ajustarValor(valor: Float) {
         val estado = _estado.value
         val modelo = estado.modelo ?: return
@@ -475,14 +482,24 @@ class WorkbenchViewModel(
         val pieza = modelo.componentes.firstOrNull { it.id == id } ?: return
         val def = PartesCatalogo.porTipo(pieza.tipo) ?: return
         if (ajustePendiente == null) ajustePendiente = modelo
-        val pasos = ((valor - def.valorMin) / def.valorPaso).roundToInt()
-        val redondeado =
-            (def.valorMin + pasos * def.valorPaso).coerceIn(def.valorMin, def.valorMax)
+        val redondeado = if (def.escalaLog) {
+            redondearCifras(valor, 3)
+        } else {
+            val pasos = ((valor - def.valorMin) / def.valorPaso).roundToInt()
+            (def.valorMin + pasos * def.valorPaso)
+        }.coerceIn(def.valorMin, def.valorMax)
         val piezas = modelo.componentes.map {
             if (it.id == id) it.copy(valor = redondeado) else it
         }
         _estado.update { it.copy(modelo = modelo.copy(componentes = piezas)) }
         recalcularSimulacion()
+    }
+
+    // Redondea a `cifras` significativas (1234 → 1230; 9999 → 10000).
+    private fun redondearCifras(valor: Float, cifras: Int): Float {
+        if (valor <= 0f) return valor
+        val magnitud = 10.0.pow(cifras - 1 - floor(log10(valor.toDouble())))
+        return (round(valor * magnitud) / magnitud).toFloat()
     }
 
     fun terminarAjuste() {

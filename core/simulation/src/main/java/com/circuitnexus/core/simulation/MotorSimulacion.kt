@@ -179,8 +179,15 @@ private class Resuelto(
     fun voltajeEntre(pinA: String, pinB: String): Double =
         voltajePin(pinB) - voltajePin(pinA)
 
+    // Voltaje de una pieza en el sentido de su corriente: V(a) − V(b).
+    // La corriente de la rama va de "a" a "b" (así lo estampan la
+    // resistencia, el interruptor y el LED: I = G·(Va − Vb − Vf)), así
+    // que el voltaje que enciende el LED es Va − Vb. Antes devolvía
+    // V(b) − V(a) y el LED veía −9 V en serie (nunca llegaba a 2 V):
+    // por eso ninguna rama tenía corriente, ni halo, ni partículas,
+    // ni aviso de peligro, aunque el panel mostrara |−12| = 12 V.
     fun voltajePieza(pieza: PiezaSim): Double =
-        voltajeEntre(pieza.id + ":" + "a", pieza.id + ":" + "b")
+        voltajeEntre(pieza.id + ":" + "b", pieza.id + ":" + "a")
 
     fun corrientePieza(pieza: PiezaSim): Double =
         ramas[pieza.id]?.corrienteAB ?: 0.0

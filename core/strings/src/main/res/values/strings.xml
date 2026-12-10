@@ -113,12 +113,15 @@
     <string name="wb_unit_volt" translatable="false">V</string>
     <string name="wb_unit_ohm" translatable="false">Ω</string>
     <string name="wb_unit_hz" translatable="false">Hz</string>
+    <string name="wb_unit_milliwatt" translatable="false">mW</string>
+    <string name="wb_unit_watt" translatable="false">W</string>
+    <string name="wb_unit_kiloohm" translatable="false">kΩ</string>
     <string name="wb_led_red">Rojo</string>
 
     <!-- Simulación (Fase 3) -->
     <string name="sim_play">Reproducir la simulación</string>
     <string name="sim_pause">Pausar la simulación</string>
-    <string name="sim_live_value">Voltaje: %1$s V · Corriente: %2$s mA</string>
+    <string name="sim_live_value">Voltaje: %1$s V · Corriente: %2$s mA · Potencia: %3$s</string>
     <string name="sim_danger_led">¡Cuidado! El LED puede quemarse sin resistencia</string>
     <string name="wb_led_green">Verde</string>
     <string name="wb_led_blue">Azul</string>
