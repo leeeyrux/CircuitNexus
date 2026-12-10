@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.koin.androidx.navigation)
     implementation(libs.navigation.compose)
     implementation(libs.profileinstaller)
+    implementation(libs.kotlinx.serialization.json)
 }
 
 // Kotlin con AGP 9 (built-in): sin plugin kotlin-android, el compilador
