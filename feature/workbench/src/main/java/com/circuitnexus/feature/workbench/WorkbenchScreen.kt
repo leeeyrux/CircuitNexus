@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.AlertDialog
@@ -86,9 +88,29 @@ fun WorkbenchScreen(
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmarBorrado by remember { mutableStateOf(false) }
 
+    // Textos de los Toasts, resueltos arriba en composición: los
+    // onClick solo usan el String ya resuelto, nunca context.getString
+    // (lint LocalContextGetResourceValueCall lo marca en un Composable).
+    val textoCodigoCopiado = stringResource(StringsR.string.home_toast_code_copied)
+    val textoDuplicado = stringResource(StringsR.string.detail_toast_duplicated)
+    val textoBorrado = stringResource(StringsR.string.home_toast_deleted)
+    val etiquetaPortapapeles = stringResource(StringsR.string.home_clipboard_label)
+    val textoReproducir = stringResource(StringsR.string.sim_play)
+    val textoPausar = stringResource(StringsR.string.sim_pause)
+    val textoPeligro = stringResource(StringsR.string.sim_danger_led)
+
+    // Aviso de peligro: texto visible + Toast cuando aparece (no
+    // bloquea nada: el LED sigue ahí, solo se marca en rojo).
+    val hayPeligro = estado.simulacion?.hayPeligro == true
+    LaunchedEffect(hayPeligro) {
+        if (hayPeligro) {
+            Toast.makeText(context, textoPeligro, Toast.LENGTH_LONG).show()
+        }
+    }
+
     LaunchedEffect(Unit) {
-        viewModel.aviso.collect { resId ->
-            Toast.makeText(context, context.getString(resId), Toast.LENGTH_SHORT).show()
+        viewModel.aviso.collect { texto ->
+            Toast.makeText(context, texto, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -168,6 +190,24 @@ fun WorkbenchScreen(
                     }
                 )
             }
+            // Simulación: play/pausa. En marcha el motor avanza de
+            // 50 ms en 50 ms (el 555 alterna y las partículas se
+            // mueven); en pausa todo se congela.
+            IconButton(onClick = { viewModel.cambiarSimulacion(!estado.enMarcha) }) {
+                Icon(
+                    imageVector = if (estado.enMarcha) {
+                        Icons.Filled.Pause
+                    } else {
+                        Icons.Filled.PlayArrow
+                    },
+                    contentDescription = if (estado.enMarcha) textoPausar else textoReproducir,
+                    tint = if (estado.enMarcha) {
+                        CircuitColors.Emerald
+                    } else {
+                        CircuitColors.OnSurface
+                    }
+                )
+            }
             Box {
                 IconButton(onClick = { menuAbierto = true }) {
                     Icon(
@@ -186,10 +226,10 @@ fun WorkbenchScreen(
                             menuAbierto = false
                             viewModel.codigoParaCompartir { codigo ->
                                 if (codigo.isNotBlank()) {
-                                    copiarAlPortapapeles(context, codigo)
+                                    copiarAlPortapapeles(context, etiquetaPortapapeles, codigo)
                                     Toast.makeText(
                                         context,
-                                        context.getString(StringsR.string.home_toast_code_copied),
+                                        textoCodigoCopiado,
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 }
@@ -203,7 +243,7 @@ fun WorkbenchScreen(
                             viewModel.duplicar {
                                 Toast.makeText(
                                     context,
-                                    context.getString(StringsR.string.detail_toast_duplicated),
+                                    textoDuplicado,
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 onIrAMesa()
@@ -243,6 +283,20 @@ fun WorkbenchScreen(
                     )
                 }
             }
+        }
+
+        // Aviso de peligro (LED directo sin resistencia): texto
+        // visible sin jerga; el LED además se marca en rojo en el canvas.
+        if (hayPeligro) {
+            Text(
+                text = textoPeligro,
+                color = CircuitColors.Coral,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            )
         }
 
         // Pista: qué hacer ahora (vacía, o un pin esperando pareja).
@@ -288,7 +342,15 @@ fun WorkbenchScreen(
                     dibujarCuadricula(estado.escala, estado.desplazamiento, size)
                 }
                 if (modelo != null) {
-                    dibujarCables(modelo, estado.escala, estado.desplazamiento)
+                    dibujarCables(
+                        modelo = modelo,
+                        escala = estado.escala,
+                        desplazamiento = estado.desplazamiento,
+                        corrientes = estado.simulacion?.cables
+                            ?.mapValues { it.value.corrienteAmperios } ?: emptyMap(),
+                        enMarcha = estado.enMarcha,
+                        tiempoMs = (estado.tiempoSimulacionSeg * 1000).toLong()
+                    )
                     dibujarPiezas(
                         modelo = modelo,
                         nombres = nombres,
@@ -297,7 +359,9 @@ fun WorkbenchScreen(
                         pinPendienteId = estado.pinPendienteId,
                         escala = estado.escala,
                         desplazamiento = estado.desplazamiento,
-                        textMeasurer = textMeasurer
+                        textMeasurer = textMeasurer,
+                        ledsEncendidos = estado.simulacion?.ledsEncendidos ?: emptySet(),
+                        ledsPeligro = estado.simulacion?.peligroLedIds ?: emptySet()
                     )
                 }
             }
@@ -331,12 +395,22 @@ fun WorkbenchScreen(
             }
         }
 
-        // Panel rápido de la pieza elegida.
+        // Panel rápido de la pieza elegida, con sus valores en
+        // vivo (voltaje y corriente reales, sin jerga).
         if (seleccionada != null && defSeleccionada != null) {
+            val medido = estado.simulacion?.piezas?.get(seleccionada.id)
+            val textoMedicion = medido?.let {
+                stringResource(
+                    StringsR.string.sim_live_value,
+                    formatearDecimal(it.voltajeVoltios),
+                    formatearMiliamperios(it.corrienteAmperios)
+                )
+            }
             PanelAjustes(
                 parte = seleccionada,
                 def = defSeleccionada,
-                viewModel = viewModel
+                viewModel = viewModel,
+                textoMedicion = textoMedicion
             )
         }
 
@@ -356,7 +430,7 @@ fun WorkbenchScreen(
                         viewModel.borrarCircuito {
                             Toast.makeText(
                                 context,
-                                context.getString(StringsR.string.home_toast_deleted),
+                                textoBorrado,
                                 Toast.LENGTH_SHORT
                             ).show()
                             onIrAMesa()
@@ -425,7 +499,8 @@ private fun textoValorParte(parte: ComponenteData, def: ParteDef?): String {
 private fun PanelAjustes(
     parte: ComponenteData,
     def: ParteDef,
-    viewModel: WorkbenchViewModel
+    viewModel: WorkbenchViewModel,
+    textoMedicion: String? = null
 ) {
     CircuitCard(
         title = stringResource(def.nombreRes),
@@ -453,6 +528,14 @@ private fun PanelAjustes(
                     tint = CircuitColors.Coral
                 )
             }
+        }
+        if (textoMedicion != null) {
+            Text(
+                text = textoMedicion,
+                color = CircuitColors.Emerald,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
         when (def.ajuste) {
             TipoAjuste.DESLIZADOR -> {
@@ -520,6 +603,14 @@ private fun PanelAjustes(
     Spacer(Modifier.height(8.dp))
 }
 
+// Un decimal con coma (2,0 y no 2.0): así se leen los valores aquí.
+private fun formatearDecimal(valor: Double): String =
+    String.format("%.1f", valor).replace('.', ',')
+
+// Amperios a miliamperios, sin decimales si salen enteros (21 mA).
+private fun formatearMiliamperios(amperios: Double): String =
+    formatearValor((amperios * 1000.0).toFloat()).replace('.', ',')
+
 // La paleta: las 5 piezas al alcance del pulgar. Tocar una la pone
 // en el centro de lo que se ve en el canvas.
 @Composable
@@ -561,15 +652,10 @@ private fun PaletaPiezas(onElegir: (String) -> Unit) {
     }
 }
 
-private fun copiarAlPortapapeles(context: Context, texto: String) {
+private fun copiarAlPortapapeles(context: Context, etiqueta: String, texto: String) {
     val clipboard =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(
-        ClipData.newPlainText(
-            context.getString(StringsR.string.home_clipboard_label),
-            texto
-        )
-    )
+    clipboard.setPrimaryClip(ClipData.newPlainText(etiqueta, texto))
 }
 
 // Modo de un gesto en la mesa, decidido al apoyar el dedo.

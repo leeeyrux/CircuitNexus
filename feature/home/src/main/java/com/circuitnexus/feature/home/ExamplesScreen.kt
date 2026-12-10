@@ -39,6 +39,7 @@ fun ExamplesScreen(
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val context = LocalContext.current
+    val textoEjemploGuardado = stringResource(StringsR.string.home_toast_example_saved)
 
     Column(
         modifier = Modifier
@@ -80,7 +81,7 @@ fun ExamplesScreen(
                             viewModel.usarEjemplo(ejemplo) { id ->
                                 Toast.makeText(
                                     context,
-                                    context.getString(StringsR.string.home_toast_example_saved),
+                                    textoEjemploGuardado,
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 onAbrirMesa(id)

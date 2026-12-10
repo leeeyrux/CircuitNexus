@@ -58,6 +58,12 @@ fun CircuitDetailScreen(
         .collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
     var mostrarConfirmacion by remember { mutableStateOf(false) }
+    // Textos de los Toasts, resueltos arriba en composición (ver
+    // WorkbenchScreen: context.getString en un Composable lo marca lint).
+    val textoCodigoCopiado = stringResource(StringsR.string.home_toast_code_copied)
+    val textoDuplicado = stringResource(StringsR.string.detail_toast_duplicated)
+    val textoBorrado = stringResource(StringsR.string.home_toast_deleted)
+    val etiquetaPortapapeles = stringResource(StringsR.string.home_clipboard_label)
 
     Column(
         modifier = Modifier
@@ -140,10 +146,10 @@ fun CircuitDetailScreen(
         CircuitCard(title = stringResource(StringsR.string.detail_actions_title)) {
             Button(
                 onClick = {
-                    copiarAlPortapapeles(context, viewModel.codigoDe(actual))
+                    copiarAlPortapapeles(context, etiquetaPortapapeles, viewModel.codigoDe(actual))
                     Toast.makeText(
                         context,
-                        context.getString(StringsR.string.home_toast_code_copied),
+                        textoCodigoCopiado,
                         Toast.LENGTH_SHORT
                     ).show()
                 },
@@ -166,7 +172,7 @@ fun CircuitDetailScreen(
                     viewModel.duplicar(actual)
                     Toast.makeText(
                         context,
-                        context.getString(StringsR.string.detail_toast_duplicated),
+                        textoDuplicado,
                         Toast.LENGTH_SHORT
                     ).show()
                     onVolver()
@@ -216,7 +222,7 @@ fun CircuitDetailScreen(
                         viewModel.borrar(circuito!!)
                         Toast.makeText(
                             context,
-                            context.getString(StringsR.string.home_toast_deleted),
+                            textoBorrado,
                             Toast.LENGTH_SHORT
                         ).show()
                         onVolver()
@@ -249,13 +255,8 @@ private fun leerModelo(
         null
     }
 
-private fun copiarAlPortapapeles(context: Context, texto: String) {
+private fun copiarAlPortapapeles(context: Context, etiqueta: String, texto: String) {
     val clipboard =
         context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(
-        ClipData.newPlainText(
-            context.getString(StringsR.string.home_clipboard_label),
-            texto
-        )
-    )
+    clipboard.setPrimaryClip(ClipData.newPlainText(etiqueta, texto))
 }

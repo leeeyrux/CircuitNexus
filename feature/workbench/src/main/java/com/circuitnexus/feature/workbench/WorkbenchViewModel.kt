@@ -11,6 +11,11 @@ import com.circuitnexus.core.data.db.CircuitRepository
 import com.circuitnexus.core.data.model.CircuitModel
 import com.circuitnexus.core.data.model.ComponenteData
 import com.circuitnexus.core.data.settings.SettingsRepository
+import com.circuitnexus.core.simulation.CableSim
+import com.circuitnexus.core.simulation.CircuitoSim
+import com.circuitnexus.core.simulation.MotorSimulacion
+import com.circuitnexus.core.simulation.PiezaSim
+import com.circuitnexus.core.simulation.ResultadoSim
 import com.circuitnexus.core.strings.R as StringsR
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -41,7 +46,11 @@ data class WorkbenchUiState(
     val puedeDeshacer: Boolean = false,
     val puedeRehacer: Boolean = false,
     val mostrarCuadricula: Boolean = true,
-    val tamanoCanvas: IntSize = IntSize.Zero
+    val tamanoCanvas: IntSize = IntSize.Zero,
+    // Simulación (Fase 3): en marcha por defecto al entrar a la mesa.
+    val enMarcha: Boolean = true,
+    val tiempoSimulacionSeg: Double = 0.0,
+    val simulacion: ResultadoSim? = null
 )
 
 private enum class ModoGesto { NINGUNO, CAMARA, MOVER }
@@ -60,9 +69,12 @@ class WorkbenchViewModel(
     val estado: StateFlow<WorkbenchUiState> = _estado.asStateFlow()
 
     // Avisos de una sola vez (la pantalla los muestra con Toast):
-    // llevan la clave del texto, no el texto.
-    private val _aviso = MutableSharedFlow<Int>(extraBufferCapacity = 1)
-    val aviso: SharedFlow<Int> = _aviso.asSharedFlow()
+    // llevan el texto YA RESUELTO, no la clave: el ViewModel tiene
+    // contexto de aplicación y ahí lint no marca getString, pero la
+    // pantalla (un Composable) no puede resolver recursos en un
+    // LaunchedEffect. La pantalla solo muestra el String que recibe.
+    private val _aviso = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val aviso: SharedFlow<String> = _aviso.asSharedFlow()
 
     private var entidad: CircuitEntity? = null
     private val pilaDeshacer = ArrayDeque<CircuitModel>()
@@ -75,6 +87,10 @@ class WorkbenchViewModel(
     // Foto del modelo antes de un arrastre de deslizador (para que
     // deshacer quite el cambio entero, no cada milímetro).
     private var ajustePendiente: CircuitModel? = null
+    // Reloj de la simulación: avanza de 50 ms en 50 ms mientras está
+    // en marcha; en pausa se cancela y el tiempo se congela.
+    private var trabajoSimulacion: Job? = null
+    private var tiempoSimulacionSeg = 0.0
 
     init {
         viewModelScope.launch {
@@ -109,6 +125,45 @@ class WorkbenchViewModel(
                 )
             }
             if (materializado) programarGuardado()
+            recalcularSimulacion()
+            iniciarRelojSimulacion()
+        }
+    }
+
+    // --- Simulación (Fase 3) ---
+
+    // El motor corre con el modelo actual y el tiempo actual; el
+    // resultado (voltajes, corrientes, LED encendidos, peligro) va al
+    // estado para que la pantalla lo dibuje.
+    fun recalcularSimulacion() {
+        val modelo = _estado.value.modelo ?: return
+        val entrada = CircuitoSim(
+            piezas = modelo.componentes.map {
+                PiezaSim(id = it.id, tipo = it.tipo, valor = it.valor.toDouble(), color = it.color)
+            },
+            cables = modelo.cables.map { CableSim(id = it.id, desde = it.desde, hasta = it.hasta) }
+        )
+        val resultado = MotorSimulacion.simular(entrada, tiempoSimulacionSeg)
+        _estado.update {
+            it.copy(simulacion = resultado, tiempoSimulacionSeg = tiempoSimulacionSeg)
+        }
+    }
+
+    // Play/pausa: en marcha el reloj avanza y el 555 alterna; en
+    // pausa todo se congela (partículas y parpadeo incluidos).
+    fun cambiarSimulacion(enMarcha: Boolean) {
+        _estado.update { it.copy(enMarcha = enMarcha) }
+        if (enMarcha) iniciarRelojSimulacion() else trabajoSimulacion?.cancel()
+    }
+
+    private fun iniciarRelojSimulacion() {
+        trabajoSimulacion?.cancel()
+        trabajoSimulacion = viewModelScope.launch {
+            while (true) {
+                delay(50)
+                tiempoSimulacionSeg += 0.05
+                recalcularSimulacion()
+            }
         }
     }
 
@@ -272,7 +327,7 @@ class WorkbenchViewModel(
         actualizarModelo(modelo.copy(cables = modelo.cables.filter { it.id != cable.id }))
         _estado.update { it.copy(seleccionId = null) }
         programarGuardado()
-        _aviso.tryEmit(StringsR.string.wb_wire_deleted)
+        _aviso.tryEmit(context.getString(StringsR.string.wb_wire_deleted))
     }
 
     // --- Gestos (un solo detector en la pantalla decide el modo en el DOWN) ---
@@ -427,6 +482,7 @@ class WorkbenchViewModel(
             if (it.id == id) it.copy(valor = redondeado) else it
         }
         _estado.update { it.copy(modelo = modelo.copy(componentes = piezas)) }
+        recalcularSimulacion()
     }
 
     fun terminarAjuste() {
@@ -574,6 +630,7 @@ class WorkbenchViewModel(
                 puedeRehacer = pilaRehacer.isNotEmpty()
             )
         }
+        recalcularSimulacion()
     }
 
     private fun programarGuardado() {

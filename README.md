@@ -1,7 +1,7 @@
-# Circuit Nexus — Fase 2: Mesa de trabajo
+# Circuit Nexus — Fase 3: Simulación
 
-**Estado:** Fase 2 (plan maestro: `plan-circuit-nexus-desde-cero.md`, 9 dic 2026).
-**Entrega:** la mesa funciona con piezas reales y se siente bien en el teléfono. Tocar un circuito en "Mis Circuitos" lo abre en la mesa; el botón verde crea uno vacío y lo abre; los 3 ejemplos abren con sus piezas ya puestas.
+**Estado:** Fase 3 (plan maestro: `plan-circuit-nexus-desde-cero.md`, 9 dic 2026).
+**Entrega:** el circuito simula en tiempo real y el LED se enciende de verdad. Tocar un circuito en "Mis Circuitos" lo abre en la mesa; la simulación va en marcha por defecto (botón de pausa arriba, junto a deshacer/rehacer); los 3 ejemplos prenden sus LED y el Semáforo reparte la corriente en tres ramas.
 
 ## Qué hay en esta fase
 
@@ -125,3 +125,80 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 - [ ] Salir y volver (o cerrar la app): el circuito persiste.
 - [ ] El menú ⋮ de la mesa (compartir, duplicar, favorito, información, borrar) funciona; el detalle vuelve a la mesa.
 - [ ] Los títulos ya no quedan tapados por la barra del sistema (arreglo `statusBarsPadding`).
+
+## Pulido v6 (10 dic 2026, después de la v5 en verde de Build)
+
+Tres arreglos, nada de Fase 3:
+
+1. **Pines desalineados al rotar** (`MesaGeometria.kt`, `rotarPunto`): al
+   girar 90°/270° el rectángulo es alto×ancho, así que el centro nuevo
+   es (alto/2, ancho/2), no el viejo (ancho/2, alto/2). Con el centro
+   viejo una resistencia 2×1 con el pin derecho en (2, 0.5) caía en
+   (1, 1.5) en vez de (0.5, 2), abajo-centro. El 555 se salvaba porque
+   es cuadrado (ancho == alto, el centro no cambia). Como
+   `posicionPinCeldas` es la única fuente de posiciones, el arreglo
+   alinea a la vez el dibujo, los extremos de los cables y el toque.
+   Verificado en simulación: 5 piezas × 4 rotaciones, todos los pines
+   en el borde del cuerpo.
+2. **Colores por polaridad, estilo PROTO** (`MesaGeometria.kt`,
+   `DibujoMesa.kt`, `PartesCatalogo.kt`, `Color.kt`): el positivo es
+   rojo como en PROTO y como las bananas del multímetro; el negativo /
+   retorno es azul. Pin + de la batería rojo, pin − azul; cable rojo
+   si su extremo más cercano está más cerca del + que del − (BFS sobre
+   pines: cables + interior de piezas de 2 pines), azul si al revés,
+   verde esmeralda si empatan o no hay camino. La batería NO se
+   atraviesa (+ y − no están conectadas por dentro) y el 555 tampoco.
+   Solo es color por lado, NO voltaje real: eso llega en Fase 3 con el
+   simulador.
+3. **Lint en rojo** (`SettingsScreen.kt`): el Toast de "Más idiomas
+   próximamente" leía el texto con `context.getString()` dentro del
+   Composable (error `LocalContextGetResourceValueCall`). Ahora el
+   texto se lee arriba con `stringResource(...)` y el onClick solo usa
+   el String ya resuelto. Los demás `context.getString` del árbol
+   están en ViewModels o en manejadores de evento / `LaunchedEffect`,
+   que lint no marca (la v5 solo reportó este error).
+
+## Parte A — v7 (10 dic 2026): el lint de la v6, corregido de verdad
+
+Dos fallos distintos en la v6, sin mezclarlos:
+
+1. **El fallo del BUILD era transitorio, no era código.** El `build.gradle.kts` raíz, el `settings.gradle.kts` y el `gradle/libs.versions.toml` son IDÉNTICOS entre la v5 y la v6 (diff vacío, comprobado en los dos zips: solo cambian 5 archivos Kotlin), y el workflow de Lint de las 14:03 resolvió los plugins y compiló bien. El run de Build de las 14:02 falló resolviendo `org.jetbrains.kotlin.plugin.compose:2.5.0` por un momento de red/repositorio en ese run. NO se tocó ningún archivo de build, catálogo ni settings por esto: un commit nuevo vuelve a correr ambos workflows y listo.
+2. **El fallo de LINT era real: 15 sitios, no 8.** El log decía 8 errores pero el grep real muestra 15 `context.getString(...)` dentro de Composables. Los 15 se corrigieron igual: el texto se lee arriba en composición con `stringResource(...)` y el onClick/Toast solo usa el String ya resuelto. El aviso dinámico de la mesa (`wb_wire_deleted`) cambió de bando: el `WorkbenchViewModel` emite ahora el String YA RESUELTO (ahí lint no marca) y la pantalla solo lo muestra. `LocalContext.current` queda solo para `Toast.makeText` y el portapapeles, nunca para leer recursos. Después del arreglo, `context.getString` en `src/main` solo queda en ViewModels (11 sitios: 5 en `WorkbenchViewModel`, 6 en `HomeViewModel`), donde está bien.
+   - `WorkbenchScreen.kt`: 91 (aviso dinámico, ahora String del ViewModel), 192 (código copiado), 206 (copia creada), 359 (circuito borrado), 569 (etiqueta del portapapeles).
+   - `HomeScreen.kt`: 124 (circuito creado), 177 (copia creada), 185 (código copiado), 193 (circuito borrado), 320 (etiqueta del portapapeles).
+   - `ExamplesScreen.kt`: 83 (ejemplo guardado).
+   - `CircuitDetailScreen.kt`: 146 (código copiado), 169 (copia creada), 219 (circuito borrado), 257 (etiqueta del portapapeles).
+   - En ViewModels, SIN TOCAR: `WorkbenchViewModel.kt` (nombres de ejemplo, nombre de la copia, aviso resuelto) y `HomeViewModel.kt` (nombres, descripciones, nombre nuevo, prefijo de copia).
+
+## Fase 3 (10 dic 2026): Simulación
+
+- **Motor MNA en Kotlin puro (`core:simulation`, sin dependencias Android):** punto de operación DC + transitorio por pasos de 50 ms. Nodos por union-find sobre pines unidos SOLO por cables (el interior de una pieza NO une sus pines: si lo hiciera, la resistencia quedaría cortocircuitada; la lógica de "unir por dentro" de la v6 era solo para pintar los cables). Resolución por eliminación de Gauss con pivoteo parcial. Modelos: batería (fuente de voltaje 1,5–12 V), resistencia (conductancia), interruptor (cerrado ≈ 0,01 Ω, abierto = circuito abierto), LED (dos tramos: apagado bajo Vf = 2 V, encendido con Vf + 2 Ω; da 9 V + 330 Ω + LED ≈ 21 mA y 2,0 V, como la ley de Ohm). Capacitor/inductor/op-amp NO están en la paleta: el motor queda listo con el modelo acompañante del trapecio (`ModeloAcompanante`), sin inventar piezas nuevas.
+- **555, modelo de comportamiento (no el chip por dentro):** su salida (pin 3) es una fuente de voltaje entre su pin 8 y su pin 3, como la etapa de salida real: arriba el pin 3 queda unido al pin 8 (sale Vcc), abajo queda a 0 V. Así la corriente del LED sale de la batería, pasa por el pin 8 y el pin 3, y la batería mide su corriente real (unos 63 mA en el Semáforo). Alterna a la frecuencia puesta (1–10 Hz, mitad del tiempo arriba). Vcc es la batería que alimenta su pin 8 (también a través de un interruptor cerrado, como en la Alarma); si el pin 8 no está alimentado, la salida no se mueve. Los pines 2, 4, 5, 6 y 7 no se modelan. El consumo propio del 555 no se cuenta.
+- **Play/pausa en la mesa (arriba, junto a deshacer/rehacer):** en marcha por defecto al entrar; el motor avanza de 50 ms en 50 ms y el 555 alterna; en pausa todo se congela (tiempo, parpadeo y partículas).
+- **Partículas de energía (`DibujoMesa.dibujarParticulas`):** puntitos blancos con halo cian que viajan por la polilínea del cable, en el sentido convencional (+ a −, el signo lo da la corriente de cada cable) y a velocidad proporcional a la corriente real (unos 21 mA dan unos 250 px/s). Solo en marcha y con corriente.
+- **LED encendido/apagado:** el LED brilla con un halo de su color cuando pasa corriente suficiente (más de 1 mA); apagado cuando no. El 555 con la salida arriba también cuenta como encendido en su panel.
+- **Valores en vivo:** en el panel de la pieza elegida se lee su voltaje y su corriente reales, sin jerga ("Voltaje: 2,0 V · Corriente: 21 mA", con coma decimal).
+- **Aviso de peligro:** LED directo a la batería sin resistencia (corriente por encima de ~30 mA) → texto visible en rojo ("¡Cuidado! El LED puede quemarse sin resistencia") + Toast, y el LED se marca con el borde en rojo. No bloquea nada.
+- **Tests unitarios (`core:simulation`, 10 tests):** serie con ley de Ohm (9 V, 330 Ω, LED → ≈ 21 mA, mismo valor en los 3 cables y en el sentido +→−), LED con 1k (≈ 7 mA, sin peligro), LED directo (peligro), interruptor abierto (0 mA) y cerrado (21 mA), 555 que alterna a 1 Hz (prende/apaga/prende) y sin alimentación (no prende), Semáforo (3 ramas de 21 mA, batería ≈ 63 mA), circuito vacío/sin batería (no se rompe) y modelo acompañante del capacitor (G = 2·C/dt). Además, `verify_fase3.py` transcribe el motor a Python y corre los 6 casos con los mismos números.
+- **Textos:** 4 claves nuevas en `core:strings` (132 en total), todas en español y sin jerga. Sin dependencias nuevas: solo JUnit para los tests del motor (ya estaba en el catálogo) y `feature:workbench` depende ahora de `core:simulation`.
+
+## Checklist del pulido v6
+
+- [ ] Los dos workflows en verde (Build + Lint & Test).
+- [ ] Girar cada pieza a vertical (resistencia, LED, batería,
+      interruptor, 555): los pines quedan pegados al cuerpo y los
+      cables salen de ellos.
+- [ ] El pin + de la batería se ve rojo y el − azul.
+- [ ] Cables: rojo del lado positivo, azul de retorno, verde el resto.
+- [ ] En Ajustes, tocar la fila "Idioma" muestra el aviso de siempre.
+
+## Checklist de la Fase 3
+
+- [ ] Los dos workflows en verde (Build + Lint & Test, con los 10 tests del motor).
+- [ ] Abrir "LED que parpadea": el LED parpadea a 1 Hz (prende y apaga solo).
+- [ ] Armar batería + resistencia 330 Ω + LED: el LED prende y el panel dice "Voltaje: 2,0 V · Corriente: 21 mA".
+- [ ] Quitar la resistencia (LED directo a la batería): sale el aviso "¡Cuidado! El LED puede quemarse sin resistencia" y el LED se marca en rojo.
+- [ ] Abrir la Alarma con el interruptor abierto: el LED no prende; cerrarlo lo pone a parpadear.
+- [ ] Semáforo: las tres luces prenden y la batería lleva unos 63 mA en total.
+- [ ] Pausa: las partículas y el parpadeo se congelan; play: vuelven a moverse.
+- [ ] Las partículas van del + al − y más rápido cuanta más corriente pasa.

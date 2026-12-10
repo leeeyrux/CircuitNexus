@@ -18,6 +18,12 @@ android {
     }
 }
 
+dependencies {
+    // El motor es Kotlin puro (sin dependencias Android): solo JUnit
+    // para sus tests unitarios, que corren en la JVM.
+    testImplementation(libs.junit)
+}
+
 // Kotlin con AGP 9 (built-in): sin plugin kotlin-android, el compilador
 // lo pone AGP. jvmTarget explícito con compilerOptions (guía oficial).
 kotlin {

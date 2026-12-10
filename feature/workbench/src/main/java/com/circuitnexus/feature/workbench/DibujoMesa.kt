@@ -8,6 +8,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.min
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -90,11 +93,21 @@ fun DrawScope.dibujarCable(
 
 // Dibuja todos los cables del modelo (en pantalla). Cada cable lleva
 // el color de su lado: rojo si está del lado positivo, azul si es de
-// retorno/negativo, verde esmeralda si no tiene lado claro.
+// retorno/negativo, verde esmeralda si no tiene lado claro. Encima,
+// si la simulación está en marcha y pasa corriente por el cable,
+// viajan puntitos de energía por su polilínea, en el sentido
+// convencional (+ a −) y a una velocidad proporcional a la corriente
+// real por ese cable. `corrientes` trae la corriente con signo de
+// cada cable (positiva = de "desde" a "hasta"); `tiempoMs` es el
+// reloj de la simulación, que en pausa se congela y con él las
+// partículas.
 fun DrawScope.dibujarCables(
     modelo: CircuitModel,
     escala: Float,
-    desplazamiento: Offset
+    desplazamiento: Offset,
+    corrientes: Map<String, Double> = emptyMap(),
+    enMarcha: Boolean = true,
+    tiempoMs: Long = 0L
 ) {
     val pines = posicionesPines(modelo)
     val direcciones = direccionesPines(modelo)
@@ -109,7 +122,62 @@ fun DrawScope.dibujarCables(
             ColorCable.NEUTRO -> CircuitColors.Emerald
         }
         dibujarCable(puntosPantalla, color)
+        val corriente = corrientes[cable.id] ?: 0.0
+        if (enMarcha && abs(corriente) > 0.0005) {
+            dibujarParticulas(puntosPantalla, corriente, tiempoMs)
+        }
     }
+}
+
+// Puntitos de energía por un cable: uno cada 220 px, moviéndose por
+// la polilínea a una velocidad proporcional a la corriente
+// (unos 21 mA dan unos 250 px/s: el cable se recorre en 2-3 s).
+// Si la corriente es negativa, la polilínea se recorre al revés.
+fun DrawScope.dibujarParticulas(
+    puntos: List<Offset>,
+    corrienteAmperios: Double,
+    tiempoMs: Long
+) {
+    if (puntos.size < 2) return
+    val recorrido = if (corrienteAmperios >= 0.0) puntos else puntos.asReversed()
+    val largo = largoRuta(recorrido)
+    if (largo < 10f) return
+    val velocidad = 120f + min(abs(corrienteAmperios).toFloat() * 6000f, 600f)
+    val separacion = 220f
+    val avance = (tiempoMs / 1000f * velocidad) % separacion
+    var distancia = avance
+    while (distancia < largo) {
+        val pos = puntoEnPolilinea(recorrido, distancia)
+        drawCircle(
+            color = CircuitColors.Cyan.copy(alpha = 0.35f),
+            radius = 10f,
+            center = pos
+        )
+        drawCircle(
+            color = androidx.compose.ui.graphics.Color.White,
+            radius = 5f,
+            center = pos
+        )
+        distancia += separacion
+    }
+}
+
+// El punto de una polilínea a una distancia del inicio (caminando
+// sus tramos rectos).
+fun puntoEnPolilinea(puntos: List<Offset>, distancia: Float): Offset {
+    var queda = distancia.coerceIn(0f, largoRuta(puntos))
+    for (i in 0 until puntos.size - 1) {
+        val tramo = hypot(puntos[i + 1].x - puntos[i].x, puntos[i + 1].y - puntos[i].y)
+        if (queda <= tramo || i == puntos.size - 2) {
+            val t = if (tramo > 0f) (queda / tramo).coerceIn(0f, 1f) else 0f
+            return Offset(
+                puntos[i].x + (puntos[i + 1].x - puntos[i].x) * t,
+                puntos[i].y + (puntos[i + 1].y - puntos[i].y) * t
+            )
+        }
+        queda -= tramo
+    }
+    return puntos.last()
 }
 
 // --- Símbolos de piezas (reutilizados por la mesa y por la paleta) ---
@@ -250,7 +318,9 @@ fun DrawScope.dibujarPieza(
     pinPendienteId: String?,
     escala: Float,
     desplazamiento: Offset,
-    textMeasurer: TextMeasurer
+    textMeasurer: TextMeasurer,
+    ledEncendido: Boolean = false,
+    ledPeligro: Boolean = false
 ) {
     val origenMundo = Offset(celdasAMundo(parte.x), celdasAMundo(parte.y))
     val origen = mundoAPantalla(origenMundo, escala, desplazamiento)
@@ -258,7 +328,14 @@ fun DrawScope.dibujarPieza(
     val altoPx = celdasAMundo(altoRotado(def, parte.rotacion)) * escala
     val centro = Offset(origen.x + anchoPx / 2f, origen.y + altoPx / 2f)
 
-    // Cuerpo.
+    // Cuerpo. El LED en peligro lleva el borde en rojo (además del
+    // aviso de texto de la pantalla); el LED encendido brilla con un
+    // halo de su color antes de dibujar el símbolo.
+    val colorBorde = when {
+        ledPeligro -> CircuitColors.Coral
+        seleccionada -> CircuitColors.Emerald
+        else -> CircuitColors.Outline
+    }
     drawRoundRect(
         color = CircuitColors.Surface,
         topLeft = origen,
@@ -266,12 +343,22 @@ fun DrawScope.dibujarPieza(
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f, 14f)
     )
     drawRoundRect(
-        color = if (seleccionada) CircuitColors.Emerald else CircuitColors.Outline,
+        color = colorBorde,
         topLeft = origen,
         size = Size(anchoPx, altoPx),
         cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f, 14f),
-        style = Stroke(width = if (seleccionada) 3f else 1.5f)
+        style = Stroke(width = if (seleccionada || ledPeligro) 3f else 1.5f)
     )
+    if (parte.tipo == TiposPieza.LED && ledEncendido) {
+        val colorLed = PartesCatalogo.coloresLed.getOrElse(parte.color) {
+            PartesCatalogo.coloresLed[0]
+        }
+        drawCircle(
+            color = colorLed.copy(alpha = 0.30f),
+            radius = min(anchoPx, altoPx) * 0.75f,
+            center = centro
+        )
+    }
 
     // Símbolo.
     val colorLed = PartesCatalogo.coloresLed.getOrElse(parte.color) {
@@ -358,7 +445,9 @@ fun DrawScope.dibujarPiezas(
     pinPendienteId: String?,
     escala: Float,
     desplazamiento: Offset,
-    textMeasurer: TextMeasurer
+    textMeasurer: TextMeasurer,
+    ledsEncendidos: Set<String> = emptySet(),
+    ledsPeligro: Set<String> = emptySet()
 ) {
     for (parte in modelo.componentes) {
         val def = PartesCatalogo.porTipo(parte.tipo) ?: continue
@@ -371,7 +460,9 @@ fun DrawScope.dibujarPiezas(
             pinPendienteId = pinPendienteId,
             escala = escala,
             desplazamiento = desplazamiento,
-            textMeasurer = textMeasurer
+            textMeasurer = textMeasurer,
+            ledEncendido = parte.id in ledsEncendidos,
+            ledPeligro = parte.id in ledsPeligro
         )
     }
 }
