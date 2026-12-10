@@ -139,8 +139,8 @@ private fun InstrumentosDemo() {
     var hold by remember { mutableStateOf(false) }
     var modo by remember { mutableIntStateOf(0) }
     CircuitCard(title = "Multímetro", icon = Icons.Filled.Speed) {
-        IosSwitchRow("Medición en vivo", "Voltaje y corriente al instante", enVivo) { enVivo = it }
-        IosSwitchRow("HOLD", "Congela la lectura", hold) { hold = it }
+        IosSwitchRow("Medición en vivo", "Voltaje y corriente al instante", enVivo, onCheckedChange = { enVivo = it })
+        IosSwitchRow("HOLD", "Congela la lectura", hold, onCheckedChange = { hold = it })
     }
     CircuitCard(title = "Modo", icon = null) {
         SegmentedPills(
@@ -165,8 +165,8 @@ private fun AjustesDemo() {
     var vibracion by remember { mutableStateOf(true) }
     var cuadricula by remember { mutableStateOf(false) }
     CircuitCard(title = "Ajustes", icon = Icons.Filled.Settings) {
-        IosSwitchRow("Sonidos", "Clics suaves al conectar", sonidos) { sonidos = it }
-        IosSwitchRow("Vibración al conectar", "Pequeña vibración al unir pines", vibracion) { vibracion = it }
-        IosSwitchRow("Mostrar cuadrícula", "Puntos guía para alinear piezas", cuadricula) { cuadricula = it }
+        IosSwitchRow("Sonidos", "Clics suaves al conectar", sonidos, onCheckedChange = { sonidos = it })
+        IosSwitchRow("Vibración al conectar", "Pequeña vibración al unir pines", vibracion, onCheckedChange = { vibracion = it })
+        IosSwitchRow("Mostrar cuadrícula", "Puntos guía para alinear piezas", cuadricula, onCheckedChange = { cuadricula = it })
     }
 }
