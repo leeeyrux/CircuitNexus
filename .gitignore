@@ -1,21 +1,12 @@
-# Gradle
-.gradle/
-build/
-/*/build/
-!gradle/wrapper/gradle-wrapper.jar
-
-# Configuración local
-local.properties
-
-# IDE
-.idea/
 *.iml
+.gradle
+/local.properties
+/.idea/
 .DS_Store
-
-# Salidas de compilación
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
 *.apk
 *.aab
-*.hprof
-
-# Room
-schemas/
