@@ -119,12 +119,16 @@ data class ResultadoCable(
 )
 
 // Todo el resultado de una simulación en un instante de tiempo.
+// `voltajesPin` es el voltaje de cada pin contra tierra (el − de la
+// batería es 0 V): lo usan el multímetro y el osciloscopio de la
+// Fase 4 para medir en cualquier punto sin volver a resolver.
 data class ResultadoSim(
     val piezas: Map<String, ResultadoPieza>,
     val cables: Map<String, ResultadoCable>,
     val tiempoSeg: Double,
     val ledsEncendidos: Set<String>,
-    val peligroLedIds: Set<String>
+    val peligroLedIds: Set<String>,
+    val voltajesPin: Map<String, Double> = emptyMap()
 ) {
     val hayPeligro: Boolean get() = peligroLedIds.isNotEmpty()
 }
@@ -191,6 +195,9 @@ private class Resuelto(
 
     fun corrientePieza(pieza: PiezaSim): Double =
         ramas[pieza.id]?.corrienteAB ?: 0.0
+
+    // Voltaje de un pin contra tierra (0 V = el − de la batería).
+    fun voltajePin(pin: String): Double = voltajePin(pin)
 
     fun ramaDe(piezaId: String): RamaResuelta? = ramas[piezaId]
 }
@@ -318,12 +325,16 @@ object MotorSimulacion {
                 corrienteAmperios = cableCorriente(cable, resuelto)
             )
         }
+        // Voltaje de cada pin contra tierra (Fase 4: multímetro y
+        // osciloscopio leen aquí sin volver a resolver).
+        val voltajesPin = todosPines.associateWith { resuelto.voltajePin(it) }
         return ResultadoSim(
             piezas = resultadosPiezas,
             cables = resultadosCables,
             tiempoSeg = tiempoSeg,
             ledsEncendidos = ledsEncendidos,
-            peligroLedIds = peligro
+            peligroLedIds = peligro,
+            voltajesPin = voltajesPin
         )
     }
 

@@ -32,7 +32,7 @@ import com.circuitnexus.feature.home.CircuitDetailScreen
 import com.circuitnexus.feature.home.ExamplesScreen
 import com.circuitnexus.feature.home.HomeScreen
 import com.circuitnexus.feature.workbench.WorkbenchScreen
-import com.circuitnexus.feature.instruments.InstrumentsDemoScreen
+import com.circuitnexus.feature.instruments.InstrumentsScreen
 import com.circuitnexus.feature.learn.LearnDemoScreen
 import com.circuitnexus.feature.settings.SettingsScreen
 import kotlinx.serialization.Serializable
@@ -42,7 +42,11 @@ import kotlinx.serialization.Serializable
 object RutaMesa
 
 @Serializable
-data class RutaMesaTrabajo(val circuitoId: Long)
+data class RutaMesaTrabajo(
+    val circuitoId: Long,
+    val sonda: Boolean = false,
+    val osciloscopio: Boolean = false
+)
 
 @Serializable
 data class RutaDetalle(val circuitoId: Long)
@@ -62,7 +66,8 @@ object RutaAjustes
 // Mapa de pestañas:
 // Mesa = Mis Circuitos (el Home real, Fase 1).
 // Circuitos = galería de ejemplos (tocar uno lo copia a Mis Circuitos).
-// Instrumentos y Aprender = tarjetas de demostración (contenido real en Fase 4/5).
+// Instrumentos = multímetro y osciloscopio (Fase 4).
+// Aprender = tarjeta de demostración (contenido real en Fase 5).
 // Ajustes = los 3 interruptores, guardados en DataStore.
 @Composable
 fun CircuitNexusApp() {
@@ -134,7 +139,9 @@ fun CircuitNexusApp() {
                     },
                     onIrAMesa = {
                         navController.popBackStack(RutaMesa, inclusive = false)
-                    }
+                    },
+                    sondaInicial = ruta.sonda,
+                    osciloscopioInicial = ruta.osciloscopio
                 )
             }
             composable<RutaDetalle> { entrada ->
@@ -155,7 +162,13 @@ fun CircuitNexusApp() {
                 )
             }
             composable<RutaInstrumentos> {
-                InstrumentsDemoScreen()
+                InstrumentsScreen(
+                    onAbrirMesa = { id, sonda, osciloscopio ->
+                        navController.navigate(
+                            RutaMesaTrabajo(id, sonda, osciloscopio)
+                        )
+                    }
+                )
             }
             composable<RutaAprender> {
                 LearnDemoScreen()

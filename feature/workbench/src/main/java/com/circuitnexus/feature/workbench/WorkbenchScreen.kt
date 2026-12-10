@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -45,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.geometry.Offset
@@ -64,7 +66,9 @@ import kotlin.math.pow
 import com.circuitnexus.core.data.model.ComponenteData
 import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
+import com.circuitnexus.core.ui.components.InfoRow
 import com.circuitnexus.core.ui.components.IosSwitchRow
+import com.circuitnexus.core.ui.components.SegmentedPills
 import com.circuitnexus.core.ui.theme.CircuitColors
 import com.circuitnexus.core.ui.theme.PillShape
 import org.koin.compose.viewmodel.koinViewModel
@@ -81,12 +85,25 @@ fun WorkbenchScreen(
     onVolver: () -> Unit,
     onIrADetalle: () -> Unit,
     onIrAMesa: () -> Unit,
+    sondaInicial: Boolean = false,
+    osciloscopioInicial: Boolean = false,
     viewModel: WorkbenchViewModel = koinViewModel { parametersOf(circuitoId) }
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var menuAbierto by remember { mutableStateOf(false) }
     var confirmarBorrado by remember { mutableStateOf(false) }
+    var mostrarOsciloscopio by remember { mutableStateOf(false) }
+    // Apertura desde la pestaña Instrumentos: la sonda o el
+    // osciloscopio se prenden una sola vez al entrar a la mesa.
+    var aperturaInicialHecha by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!aperturaInicialHecha) {
+            aperturaInicialHecha = true
+            if (sondaInicial) viewModel.cambiarSonda(true)
+            if (osciloscopioInicial) mostrarOsciloscopio = true
+        }
+    }
 
     // Textos de los Toasts, resueltos arriba en composición: los
     // onClick solo usan el String ya resuelto, nunca context.getString
@@ -98,6 +115,8 @@ fun WorkbenchScreen(
     val textoReproducir = stringResource(StringsR.string.sim_play)
     val textoPausar = stringResource(StringsR.string.sim_pause)
     val textoPeligro = stringResource(StringsR.string.sim_danger_led)
+    val textoSondaOn = stringResource(StringsR.string.mm_probe_on)
+    val textoSondaOff = stringResource(StringsR.string.mm_probe_off)
 
     // Aviso de peligro: texto visible + Toast cuando aparece (no
     // bloquea nada: el LED sigue ahí, solo se marca en rojo).
@@ -130,6 +149,17 @@ fun WorkbenchScreen(
         val def = PartesCatalogo.porTipo(parte.tipo)
         parte.id to textoValorParte(parte, def)
     } ?: emptyMap()
+
+    // Osciloscopio (Fase 4): pantalla completa encima de la mesa,
+    // con el mismo ViewModel (mismo reloj, mismo búfer de muestras).
+    // Atrás cierra el osciloscopio y vuelve a la mesa.
+    if (mostrarOsciloscopio) {
+        OsciloscopioScreen(
+            viewModel = viewModel,
+            onVolver = { mostrarOsciloscopio = false }
+        )
+        return
+    }
 
     Column(
         modifier = Modifier
@@ -202,6 +232,19 @@ fun WorkbenchScreen(
                     },
                     contentDescription = if (estado.enMarcha) textoPausar else textoReproducir,
                     tint = if (estado.enMarcha) {
+                        CircuitColors.Emerald
+                    } else {
+                        CircuitColors.OnSurface
+                    }
+                )
+            }
+            // Multímetro (Fase 4): modo sonda. Con la sonda puesta,
+            // tocar mide en vez de seleccionar o conectar.
+            IconButton(onClick = { viewModel.cambiarSonda(!estado.sondaActiva) }) {
+                Icon(
+                    imageVector = Icons.Filled.Speed,
+                    contentDescription = if (estado.sondaActiva) textoSondaOff else textoSondaOn,
+                    tint = if (estado.sondaActiva) {
                         CircuitColors.Emerald
                     } else {
                         CircuitColors.OnSurface
@@ -281,6 +324,13 @@ fun WorkbenchScreen(
                             confirmarBorrado = true
                         }
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(StringsR.string.wb_menu_oscilloscope)) },
+                        onClick = {
+                            menuAbierto = false
+                            mostrarOsciloscopio = true
+                        }
+                    )
                 }
             }
         }
@@ -302,6 +352,19 @@ fun WorkbenchScreen(
         // Pista: qué hacer ahora (vacía, o un pin esperando pareja).
         val pista = when {
             estado.cargando -> null
+            estado.sondaActiva -> when {
+                estado.sondaModo == ModoSonda.CORRIENTE && estado.sondaRoja == null ->
+                    stringResource(StringsR.string.mm_current_guide)
+                estado.sondaModo == ModoSonda.CORRIENTE && estado.sondaNegra == null ->
+                    stringResource(StringsR.string.mm_current_one_probe)
+                estado.sondaModo == ModoSonda.CORRIENTE && estado.errorCortocircuito ->
+                    stringResource(StringsR.string.mm_short_hint)
+                estado.sondaRoja == null ->
+                    stringResource(StringsR.string.mm_hint_voltage)
+                estado.sondaNegra == null ->
+                    stringResource(StringsR.string.mm_falta_sonda)
+                else -> null
+            }
             modelo?.componentes.isNullOrEmpty() ->
                 stringResource(StringsR.string.wb_hint_empty)
             estado.pinPendienteId != null ->
@@ -363,6 +426,25 @@ fun WorkbenchScreen(
                         ledsEncendidos = estado.simulacion?.ledsEncendidos ?: emptySet(),
                         ledsPeligro = estado.simulacion?.peligroLedIds ?: emptySet()
                     )
+                    // Multímetro (Fase 4): las sondas y el cable del
+                    // aparato encima de las piezas.
+                    if (estado.sondaActiva) {
+                        val puenteValido = estado.sondaModo == ModoSonda.CORRIENTE &&
+                            estado.medicion != null && !estado.errorCortocircuito
+                        dibujarSondas(
+                            modelo = modelo,
+                            escala = estado.escala,
+                            desplazamiento = estado.desplazamiento,
+                            sondaRoja = estado.sondaRoja,
+                            sondaNegra = estado.sondaNegra,
+                            errorCortocircuito = estado.errorCortocircuito,
+                            puenteValido = puenteValido,
+                            corrientePuenteAmperios =
+                                estado.medicion?.corrienteAmperios ?: 0.0,
+                            enMarcha = estado.enMarcha,
+                            tiempoMs = (estado.tiempoSimulacionSeg * 1000).toLong()
+                        )
+                    }
                 }
             }
 
@@ -395,17 +477,39 @@ fun WorkbenchScreen(
             }
         }
 
-        // Panel rápido de la pieza elegida, con sus valores en
-        // vivo (voltaje, corriente y potencia reales, sin jerga).
-        if (seleccionada != null && defSeleccionada != null) {
+        // Multímetro (Fase 4): con la sonda puesta, el panel de
+        // ajustes deja paso a la tarjeta de medición.
+        if (estado.sondaActiva) {
+            PanelMultimetro(
+                estado = estado,
+                viewModel = viewModel
+            )
+        } else if (seleccionada != null && defSeleccionada != null) {
+            // Panel rápido de la pieza elegida, con sus valores en
+            // vivo (voltaje, corriente y potencia reales, sin jerga),
+            // en dos líneas para que nunca se solape aunque los
+            // números crezcan (120 V, 59 A, 7080 W).
             val medido = estado.simulacion?.piezas?.get(seleccionada.id)
             val textoMedicion = medido?.let {
                 stringResource(
                     StringsR.string.sim_live_value,
                     formatearDecimal(it.voltajeVoltios),
-                    formatearMiliamperios(it.corrienteAmperios),
+                    formatearCorriente(
+                        it.corrienteAmperios,
+                        stringResource(StringsR.string.wb_unit_nanoamp),
+                        stringResource(StringsR.string.wb_unit_microamp),
+                        stringResource(StringsR.string.wb_unit_milliamp),
+                        stringResource(StringsR.string.wb_unit_amp)
+                    )
+                )
+            }
+            val textoPotencia = medido?.let {
+                stringResource(
+                    StringsR.string.sim_live_power,
                     formatearPotencia(
                         it.voltajeVoltios * it.corrienteAmperios,
+                        stringResource(StringsR.string.wb_unit_nanowatt),
+                        stringResource(StringsR.string.wb_unit_microwatt),
                         stringResource(StringsR.string.wb_unit_milliwatt),
                         stringResource(StringsR.string.wb_unit_watt)
                     )
@@ -415,7 +519,8 @@ fun WorkbenchScreen(
                 parte = seleccionada,
                 def = defSeleccionada,
                 viewModel = viewModel,
-                textoMedicion = textoMedicion
+                textoMedicion = textoMedicion,
+                textoPotencia = textoPotencia
             )
         }
 
@@ -504,7 +609,8 @@ private fun PanelAjustes(
     parte: ComponenteData,
     def: ParteDef,
     viewModel: WorkbenchViewModel,
-    textoMedicion: String? = null
+    textoMedicion: String? = null,
+    textoPotencia: String? = null
 ) {
     CircuitCard(
         title = stringResource(def.nombreRes),
@@ -533,12 +639,26 @@ private fun PanelAjustes(
                 )
             }
         }
+        // Valores en vivo en dos líneas con su espacio: la primera
+        // lleva voltaje y corriente y la segunda la potencia. Así
+        // nunca se solapa aunque los números crezcan (120 V, 59 A,
+        // 7080 W) o cambien de largo al parpadear.
         if (textoMedicion != null) {
             Text(
                 text = textoMedicion,
                 color = CircuitColors.Emerald,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+        if (textoPotencia != null) {
+            Text(
+                text = textoPotencia,
+                color = CircuitColors.Emerald,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
         when (def.ajuste) {
@@ -606,6 +726,200 @@ private fun PanelAjustes(
     Spacer(Modifier.height(8.dp))
 }
 
+// Tarjeta del multímetro (Fase 4): dos modos (Voltaje y Corriente)
+// y dos sondas (roja y negra) en los pines. En modo Voltaje la
+// lectura es la diferencia entre las sondas; en modo Corriente, la
+// corriente del hueco que puentea el multímetro. Si las sondas
+// están en paralelo en modo Corriente, la tarjeta muestra el aviso
+// de cortocircuito (no un toast que se pierda): la simulación
+// sigue, no se rompe nada. Con HOLD la lectura se congela; el
+// mínimo y el máximo son del valor principal (voltaje o corriente
+// según el modo).
+@Composable
+private fun PanelMultimetro(
+    estado: WorkbenchUiState,
+    viewModel: WorkbenchViewModel
+) {
+    val medicion = estado.medicion
+    val rms = if (medicion != null) viewModel.rmsSonda() else null
+    val modoCorriente = estado.sondaModo == ModoSonda.CORRIENTE
+    val unidadVolt = stringResource(StringsR.string.wb_unit_volt)
+    val unidadNanoamp = stringResource(StringsR.string.wb_unit_nanoamp)
+    val unidadMicroamp = stringResource(StringsR.string.wb_unit_microamp)
+    val unidadMilliamp = stringResource(StringsR.string.wb_unit_milliamp)
+    val unidadAmp = stringResource(StringsR.string.wb_unit_amp)
+    fun textoCorriente(amperios: Double): String = formatearCorriente(
+        amperios, unidadNanoamp, unidadMicroamp, unidadMilliamp, unidadAmp
+    )
+    fun textoVoltaje(voltios: Double): String =
+        "${formatearDecimal(voltios)} $unidadVolt"
+    CircuitCard(
+        title = stringResource(StringsR.string.mm_title),
+        icon = Icons.Filled.Speed,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    ) {
+        // Modo: Voltaje (en paralelo) o Corriente (en serie).
+        SegmentedPills(
+            options = listOf(
+                stringResource(StringsR.string.mm_mode_voltage),
+                stringResource(StringsR.string.mm_mode_current)
+            ),
+            selectedIndex = if (modoCorriente) 1 else 0,
+            onSelect = {
+                viewModel.cambiarModoSonda(
+                    if (it == 1) ModoSonda.CORRIENTE else ModoSonda.VOLTAJE
+                )
+            }
+        )
+        Spacer(Modifier.height(8.dp))
+        if (estado.errorCortocircuito) {
+            estado.sondaNombre?.let { nombre ->
+                Text(
+                    text = nombre,
+                    color = CircuitColors.OnSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = stringResource(StringsR.string.mm_short_title),
+                color = CircuitColors.Coral,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(StringsR.string.mm_short_body),
+                color = CircuitColors.OnSurface,
+                fontSize = 14.sp
+            )
+            Text(
+                text = stringResource(StringsR.string.mm_short_reminder),
+                color = CircuitColors.OnSurfaceVariant,
+                fontSize = 13.sp
+            )
+            TextButton(onClick = { viewModel.limpiarSondas() }) {
+                Text(
+                    stringResource(StringsR.string.mm_clear_probes),
+                    color = CircuitColors.Cyan,
+                    fontSize = 14.sp
+                )
+            }
+        } else if (medicion == null) {
+            val textoGuia = when {
+                modoCorriente && estado.sondaRoja == null ->
+                    stringResource(StringsR.string.mm_current_guide)
+                modoCorriente ->
+                    stringResource(StringsR.string.mm_current_one_probe)
+                estado.sondaRoja == null ->
+                    stringResource(StringsR.string.mm_hint_voltage)
+                else -> stringResource(StringsR.string.mm_falta_sonda)
+            }
+            Text(
+                text = textoGuia,
+                color = CircuitColors.OnSurfaceVariant,
+                fontSize = 14.sp
+            )
+        } else {
+            estado.sondaNombre?.let { nombre ->
+                Text(
+                    text = nombre,
+                    color = CircuitColors.OnSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            // En modo Corriente el voltaje del puente es 0 (un
+            // conductor ideal no tiene caída): no se muestra.
+            if (!modoCorriente) {
+                InfoRow(
+                    stringResource(StringsR.string.mm_voltage),
+                    textoVoltaje(medicion.voltajeVoltios)
+                )
+            }
+            medicion.corrienteAmperios?.let { amperios ->
+                InfoRow(
+                    stringResource(StringsR.string.mm_current),
+                    textoCorriente(amperios)
+                )
+            }
+            medicion.resistenciaOhmios?.let { ohmios ->
+                InfoRow(
+                    stringResource(StringsR.string.mm_resistance),
+                    formatearResistencia(
+                        ohmios.toFloat(),
+                        stringResource(StringsR.string.wb_unit_ohm),
+                        stringResource(StringsR.string.wb_unit_kiloohm),
+                        stringResource(StringsR.string.wb_unit_megaohm),
+                        stringResource(StringsR.string.wb_unit_gigaohm)
+                    )
+                )
+            }
+            InfoRow(
+                stringResource(StringsR.string.mm_continuity),
+                stringResource(
+                    if (medicion.continuidad) {
+                        StringsR.string.mm_continuity_yes
+                    } else {
+                        StringsR.string.mm_continuity_no
+                    }
+                ),
+                valueColor = if (medicion.continuidad) {
+                    CircuitColors.Emerald
+                } else {
+                    CircuitColors.Coral
+                }
+            )
+            if (rms != null) {
+                InfoRow(
+                    stringResource(StringsR.string.mm_ac),
+                    textoVoltaje(rms)
+                )
+            }
+            val minimo = estado.medicionMin
+            val maximo = estado.medicionMax
+            if (minimo != null && maximo != null) {
+                val textoMin = if (modoCorriente) {
+                    textoCorriente(minimo)
+                } else {
+                    textoVoltaje(minimo)
+                }
+                val textoMax = if (modoCorriente) {
+                    textoCorriente(maximo)
+                } else {
+                    textoVoltaje(maximo)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    InfoRow(
+                        stringResource(StringsR.string.mm_min_max),
+                        stringResource(
+                            StringsR.string.mm_min_max_value,
+                            textoMin,
+                            textoMax
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { viewModel.reiniciarMinMax() }) {
+                        Text(
+                            stringResource(StringsR.string.mm_reset_min_max),
+                            color = CircuitColors.OnSurfaceVariant,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            }
+            IosSwitchRow(
+                title = stringResource(StringsR.string.mm_hold),
+                subtitle = stringResource(StringsR.string.mm_hold_subtitle),
+                checked = estado.medicionHold,
+                onCheckedChange = { viewModel.cambiarHold(it) }
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+}
+
 // Un decimal con coma (2,0 y no 2.0): así se leen los valores aquí.
 private fun formatearDecimal(valor: Double): String =
     String.format("%.1f", valor).replace('.', ',')
@@ -614,27 +928,54 @@ private fun formatearDecimal(valor: Double): String =
 private fun formatearMiliamperios(amperios: Double): String =
     formatearValor((amperios * 1000.0).toFloat()).replace('.', ',')
 
-// Vatios a milivatios mientras sea menos de 1 W (42 mW), y en
-// vatios con un decimal si es más (1,2 W). Las unidades vienen de
-// core:strings y se pasan como parámetros.
-private fun formatearPotencia(vatios: Double, unidadMiliwatt: String, unidadWatt: String): String {
-    return if (vatios < 1.0) {
-        "${formatearMiliamperios(vatios)} $unidadMiliwatt"
-    } else {
-        "${formatearDecimal(vatios)} $unidadWatt"
+// Amperios con la unidad que toca: nA, µA, mA o A. Con 1 GΩ la
+// corriente es de unos nA y con "0,0 mA" no se vería nada.
+private fun formatearCorriente(
+    amperios: Double,
+    unidadNanoamp: String,
+    unidadMicroamp: String,
+    unidadMiliamp: String,
+    unidadAmp: String
+): String {
+    val magnitud = kotlin.math.abs(amperios)
+    return when {
+        magnitud >= 1.0 -> "${formatearDecimal(amperios)} $unidadAmp"
+        magnitud >= 0.001 -> "${formatearMiliamperios(amperios)} $unidadMiliamp"
+        magnitud >= 0.000001 -> "${formatearMiliamperios(amperios * 1000.0)} $unidadMicroamp"
+        else -> "${formatearMiliamperios(amperios * 1000000.0)} $unidadNanoamp"
+    }
+}
+
+// Vatios con la unidad que toca: nW, µW, mW o W. Las unidades
+// vienen de core:strings y se pasan como parámetros.
+private fun formatearPotencia(
+    vatios: Double,
+    unidadNanowatt: String,
+    unidadMicrowatt: String,
+    unidadMiliwatt: String,
+    unidadWatt: String
+): String {
+    val magnitud = kotlin.math.abs(vatios)
+    return when {
+        magnitud >= 1.0 -> "${formatearDecimal(vatios)} $unidadWatt"
+        magnitud >= 0.001 -> "${formatearMiliamperios(vatios)} $unidadMiliwatt"
+        magnitud >= 0.000001 -> "${formatearMiliamperios(vatios * 1000.0)} $unidadMicrowatt"
+        else -> "${formatearMiliamperios(vatios * 1000000.0)} $unidadNanowatt"
     }
 }
 
 // El valor que muestra la perilla en su centro: la resistencia en
-// su formato (330 Ω, 1 kΩ) y el resto con un decimal (5,0 V).
-// Las unidades se leen de core:strings aquí, en composición.
+// su formato (330 Ω, 1 kΩ, 1 MΩ, 1 GΩ) y el resto con un decimal
+// (5,0 V). Las unidades se leen de core:strings aquí, en composición.
 @Composable
 private fun textoValorPerilla(parte: ComponenteData, def: ParteDef): String {
     return if (def.escalaLog) {
         formatearResistencia(
             parte.valor,
             stringResource(StringsR.string.wb_unit_ohm),
-            stringResource(StringsR.string.wb_unit_kiloohm)
+            stringResource(StringsR.string.wb_unit_kiloohm),
+            stringResource(StringsR.string.wb_unit_megaohm),
+            stringResource(StringsR.string.wb_unit_gigaohm)
         )
     } else {
         "${formatearDecimal(parte.valor.toDouble())} ${stringResource(def.unidadRes)}"
@@ -642,22 +983,41 @@ private fun textoValorPerilla(parte: ComponenteData, def: ParteDef): String {
 }
 
 // Fracción de 0 a 1 de la perilla para un valor: lineal (V, Hz) o
-// logarítmica (Ω, precisa abajo y llega a 10 kΩ).
+// logarítmica (Ω, precisa abajo y llega a 1 GΩ). Con dos tramos
+// (batería: 0,1–12 V y 12–120 V), la primera mitad del recorrido
+// cubre el tramo fino y la segunda el tramo grueso: 5,0 V queda en
+// ~0,21 y 120 V al final.
 private fun fraccionDeValor(def: ParteDef, valor: Float): Float {
-    return if (def.escalaLog) {
-        (ln((valor / def.valorMin).toDouble()) / ln((def.valorMax / def.valorMin).toDouble())).toFloat()
-    } else {
-        (valor - def.valorMin) / (def.valorMax - def.valorMin)
+    return when {
+        def.escalaLog -> {
+            (ln((valor / def.valorMin).toDouble()) / ln((def.valorMax / def.valorMin).toDouble())).toFloat()
+        }
+        def.tieneDosTramos() -> {
+            if (valor < def.umbralPaso2) {
+                0.5f * (valor - def.valorMin) / (def.umbralPaso2 - def.valorMin)
+            } else {
+                0.5f + 0.5f * (valor - def.umbralPaso2) / (def.valorMax - def.umbralPaso2)
+            }
+        }
+        else -> (valor - def.valorMin) / (def.valorMax - def.valorMin)
     }.coerceIn(0f, 1f)
 }
 
 // Valor para una fracción de la perilla (la inversa de arriba).
 private fun valorDeFraccion(def: ParteDef, fraccion: Float): Float {
     val f = fraccion.coerceIn(0f, 1f)
-    return if (def.escalaLog) {
-        (def.valorMin * (def.valorMax / def.valorMin).toDouble().pow(f.toDouble())).toFloat()
-    } else {
-        def.valorMin + f * (def.valorMax - def.valorMin)
+    return when {
+        def.escalaLog -> {
+            (def.valorMin * (def.valorMax / def.valorMin).toDouble().pow(f.toDouble())).toFloat()
+        }
+        def.tieneDosTramos() -> {
+            if (f < 0.5f) {
+                def.valorMin + (f / 0.5f) * (def.umbralPaso2 - def.valorMin)
+            } else {
+                def.umbralPaso2 + ((f - 0.5f) / 0.5f) * (def.valorMax - def.umbralPaso2)
+            }
+        }
+        else -> def.valorMin + f * (def.valorMax - def.valorMin)
     }.coerceIn(def.valorMin, def.valorMax)
 }
 

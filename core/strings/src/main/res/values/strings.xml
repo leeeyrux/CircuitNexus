@@ -95,6 +95,7 @@
     <string name="wb_menu_favorite_remove">Quitar de favoritos</string>
     <string name="wb_menu_info">Información del circuito</string>
     <string name="wb_menu_delete">Borrar circuito</string>
+    <string name="wb_menu_oscilloscope">Osciloscopio</string>
     <string name="wb_wire_deleted">Cable borrado</string>
     <string name="wb_rotate">Girar</string>
     <string name="wb_delete_part">Borrar pieza</string>
@@ -116,13 +117,81 @@
     <string name="wb_unit_milliwatt" translatable="false">mW</string>
     <string name="wb_unit_watt" translatable="false">W</string>
     <string name="wb_unit_kiloohm" translatable="false">kΩ</string>
+    <string name="wb_unit_megaohm" translatable="false">MΩ</string>
+    <string name="wb_unit_gigaohm" translatable="false">GΩ</string>
+    <string name="wb_unit_nanoamp" translatable="false">nA</string>
+    <string name="wb_unit_microamp" translatable="false">µA</string>
+    <string name="wb_unit_milliamp" translatable="false">mA</string>
+    <string name="wb_unit_amp" translatable="false">A</string>
+    <string name="wb_unit_microwatt" translatable="false">µW</string>
+    <string name="wb_unit_nanowatt" translatable="false">nW</string>
+    <string name="osc_unit_ms" translatable="false">ms</string>
+    <string name="osc_unit_second" translatable="false">s</string>
+    <string name="osc_unit_hz" translatable="false">Hz</string>
+    <string name="osc_timebase_value" translatable="false">%1$s ms</string>
+    <string name="osc_cursors_subtitle">Mide entre dos puntos de la onda</string>
     <string name="wb_led_red">Rojo</string>
 
     <!-- Simulación (Fase 3) -->
     <string name="sim_play">Reproducir la simulación</string>
     <string name="sim_pause">Pausar la simulación</string>
-    <string name="sim_live_value">Voltaje: %1$s V · Corriente: %2$s mA · Potencia: %3$s</string>
+    <string name="sim_live_value">Voltaje: %1$s V · Corriente: %2$s</string>
+    <string name="sim_live_power">Potencia: %1$s</string>
     <string name="sim_danger_led">¡Cuidado! El LED puede quemarse sin resistencia</string>
+
+    <!-- Multímetro (Fase 4) -->
+    <string name="mm_title">Multímetro</string>
+    <string name="mm_hint_voltage">Toca dos pines para poner la sonda roja y la negra</string>
+    <string name="mm_current_guide">Primero quita el cable donde quieres medir</string>
+    <string name="mm_current_one_probe">Ahora toca el otro pin del hueco con la sonda negra</string>
+    <string name="mm_pin_name">%1$s · %2$s</string>
+    <string name="mm_probe_on">Medir con el multímetro</string>
+    <string name="mm_probe_off">Dejar de medir</string>
+    <string name="mm_voltage">Voltaje</string>
+    <string name="mm_current">Corriente</string>
+    <string name="mm_resistance">Resistencia</string>
+    <string name="mm_continuity">Continuidad</string>
+    <string name="mm_continuity_yes">Sí, conectado</string>
+    <string name="mm_continuity_no">No, sin conexión</string>
+    <string name="mm_ac">Voltaje alterno (RMS)</string>
+    <string name="mm_hold">Congelar lectura</string>
+    <string name="mm_hold_subtitle">La lectura no cambia aunque el circuito siga</string>
+    <string name="mm_min_max">Mínimo y máximo</string>
+    <string name="mm_min_max_value">Mín. %1$s · Máx. %2$s</string>
+    <string name="mm_reset_min_max">Reiniciar</string>
+    <string name="mm_mode_voltage">Voltaje</string>
+    <string name="mm_mode_current">Corriente</string>
+    <string name="mm_falta_sonda">Toca otro punto para poner la segunda sonda</string>
+    <string name="mm_probes_between">%1$s → %2$s</string>
+    <string name="mm_short_title">¡Cortocircuito!</string>
+    <string name="mm_short_body">La corriente se mide en serie, abriendo el circuito, no en paralelo. El multímetro casi no tiene resistencia: en paralelo cruza los dos puntos y se quema el fusible.</string>
+    <string name="mm_short_hint">Pon las sondas en los dos extremos del hueco.</string>
+    <string name="mm_clear_probes">Quitar sondas</string>
+    <string name="mm_short_reminder">Recuerda: el voltaje se mide en paralelo, la corriente en serie.</string>
+
+    <!-- Osciloscopio (Fase 4) -->
+    <string name="osc_title">Osciloscopio</string>
+    <string name="osc_channels">Canales</string>
+    <string name="osc_timebase">Tiempo por cuadro</string>
+    <string name="osc_trigger">Disparo</string>
+    <string name="osc_trigger_on">Disparo por subida</string>
+    <string name="osc_trigger_off">Sin disparo</string>
+    <string name="osc_no_signal">Aún no hay señal: espera unos segundos</string>
+    <string name="osc_empty">Elige un canal para ver su señal</string>
+    <string name="osc_vpp">Vpp</string>
+    <string name="osc_frequency">Frecuencia</string>
+    <string name="osc_period">Periodo</string>
+    <string name="osc_cursors">Cursores</string>
+    <string name="osc_delta_time">Δt: %1$s</string>
+    <string name="osc_delta_volt">ΔV: %1$s</string>
+    <string name="osc_max_channels">Solo 4 canales a la vez</string>
+    <string name="osc_pin_power">Alimentación</string>
+    <string name="osc_pin_ground">Tierra</string>
+    <string name="osc_pin_in">Entrada</string>
+    <string name="osc_pin_out">Salida</string>
+    <string name="osc_pin_plus" translatable="false">+</string>
+    <string name="osc_pin_minus" translatable="false">−</string>
+    <string name="osc_pin_number">Pin %1$s</string>
     <string name="wb_led_green">Verde</string>
     <string name="wb_led_blue">Azul</string>
     <string name="wb_led_amber">Ámbar</string>
@@ -145,15 +214,14 @@
     <!-- Instrumentos (demo, contenido real en Fase 4) -->
     <string name="instruments_title">Instrumentos</string>
     <string name="instruments_multimeter">Multímetro</string>
-    <string name="instruments_live">Medición en vivo</string>
-    <string name="instruments_live_subtitle">Voltaje y corriente al instante</string>
-    <string name="instruments_hold" translatable="false">HOLD</string>
-    <string name="instruments_hold_subtitle">Congela la lectura</string>
-    <string name="instruments_mode">Modo</string>
-    <string name="instruments_mode_dc" translatable="false">DC</string>
-    <string name="instruments_mode_ac" translatable="false">AC</string>
-    <string name="instruments_oscilloscope_title">El osciloscopio llega en la Fase 4</string>
-    <string name="instruments_oscilloscope_body">Aquí verás las señales de tus circuitos, como la onda del Cerebro de Pulsos.</string>
+    <string name="inst_subtitle">Mide tus circuitos: voltaje, corriente y señales</string>
+    <string name="inst_multimeter_desc">Pon las sondas en dos pines y lee su voltaje o su corriente</string>
+    <string name="inst_oscilloscope_title">Osciloscopio</string>
+    <string name="inst_oscilloscope_desc">Ve la señal del Cerebro de Pulsos moverse en el tiempo</string>
+    <string name="inst_open">Abrir</string>
+    <string name="inst_last_circuit">Último circuito: %1$s</string>
+    <string name="inst_no_circuits">Aún no tienes circuitos: crea uno en la pestaña Mesa</string>
+    <string name="inst_your_circuits">Tus circuitos</string>
 
     <!-- Aprender (demo, contenido real en Fase 5) -->
     <string name="learn_title">Aprender</string>

@@ -199,6 +199,64 @@ class MotorSimulacionTest {
         assertFalse(sinBateria.piezas.getValue("led").encendido)
     }
 
+    // Como serie(), pero con el voltaje de la batería a elegir (para
+    // los extremos de la Fase 4: 0,1 V y 120 V).
+    private fun circuitoSerie(voltios: Double, resistenciaOhmios: Double): CircuitoSim {
+        val piezas = listOf(
+            bateria(voltios = voltios),
+            resistencia(ohmios = resistenciaOhmios),
+            led()
+        )
+        val cables = listOf(
+            cable("w1", "bat:b", "res:a"),
+            cable("w2", "res:b", "led:a"),
+            cable("w3", "led:b", "bat:a")
+        )
+        return CircuitoSim(piezas, cables)
+    }
+
+    @Test
+    fun `resistencia de 1 Gohm da unos 5 nA, LED apagado y sin peligro`() {
+        val resultado = MotorSimulacion.simular(circuitoSerie(9.0, 1_000_000_000.0), 0.0)
+        val ledRes = resultado.piezas.getValue("led")
+        // (9 − 2) / 1e9 ≈ 7 nA, pero la conductancia mínima a tierra
+        // del motor (1e-9 S, la misma que la de la resistencia de
+        // 1 GΩ) se lleva ~2 nA: el LED ve ~5 nA. En cualquier caso,
+        // el LED ni se entera.
+        assertFalse(ledRes.encendido)
+        assertEquals(0.000000005, ledRes.corrienteAmperios, 0.000000002)
+        assertFalse(resultado.hayPeligro)
+        // Sin NaN ni infinito en ningún número.
+        for (pieza in resultado.piezas.values) {
+            assertTrue(pieza.corrienteAmperios.isFinite())
+            assertTrue(pieza.voltajeVoltios.isFinite())
+        }
+        for (cable in resultado.cables.values) {
+            assertTrue(cable.corrienteAmperios.isFinite())
+        }
+    }
+
+    @Test
+    fun `bateria de 120 V con 330 ohmios pone el LED en peligro`() {
+        val resultado = MotorSimulacion.simular(circuitoSerie(120.0, 330.0), 0.0)
+        val ledRes = resultado.piezas.getValue("led")
+        // (120 − 2) / 332 ≈ 0,355 A: muy por encima de los 30 mA.
+        assertTrue(ledRes.encendido)
+        assertEquals(0.355, ledRes.corrienteAmperios, 0.01)
+        assertTrue(resultado.hayPeligro)
+        assertTrue(resultado.peligroLedIds.contains("led"))
+    }
+
+    @Test
+    fun `bateria de 0,1 V deja el LED apagado con 0 mA`() {
+        val resultado = MotorSimulacion.simular(circuitoSerie(0.1, 330.0), 0.0)
+        val ledRes = resultado.piezas.getValue("led")
+        // 0,1 V no llega a los 2 V del LED: no pasa nada.
+        assertFalse(ledRes.encendido)
+        assertEquals(0.0, ledRes.corrienteAmperios, 0.0001)
+        assertFalse(resultado.hayPeligro)
+    }
+
     @Test
     fun `el modelo acompanante del capacitor da la conductancia del trapecio`() {
         // 100 µF con paso de 50 ms: G = 2 * C / dt = 0,004 S.

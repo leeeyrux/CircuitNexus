@@ -31,16 +31,22 @@ fun formatearValor(valor: Float): String {
     else String.format("%.1f", valor)
 }
 
-// Una resistencia bonita: 330 Ω, 1 kΩ, 2,2 kΩ, 10 kΩ (con coma
+// Una resistencia bonita: 330 Ω, 1 kΩ, 2,2 MΩ, 1 GΩ (con coma
 // decimal como los demás valores de la app). Las unidades vienen de
 // core:strings y se pasan como parámetros, porque esto no es un
 // Composable y no puede leer recursos.
-fun formatearResistencia(valor: Float, unidadOhm: String, unidadKiloohm: String): String {
-    return if (valor < 1000f) {
-        "${formatearValor(valor)} $unidadOhm"
-    } else {
-        val k = valor / 1000f
-        "${formatearValor(k)} $unidadKiloohm"
+fun formatearResistencia(
+    valor: Float,
+    unidadOhm: String,
+    unidadKiloohm: String,
+    unidadMegaohm: String,
+    unidadGigaohm: String
+): String {
+    return when {
+        valor < 1000f -> "${formatearValor(valor)} $unidadOhm"
+        valor < 1000000f -> "${formatearValor(valor / 1000f)} $unidadKiloohm"
+        valor < 1000000000f -> "${formatearValor(valor / 1000000f)} $unidadMegaohm"
+        else -> "${formatearValor(valor / 1000000000f)} $unidadGigaohm"
     }
 }
 
@@ -172,6 +178,85 @@ fun DrawScope.dibujarParticulas(
             center = pos
         )
         distancia += separacion
+    }
+}
+
+// Las sondas del multímetro (Fase 4): la banana roja en un pin y
+// la negra en otro, con el cable del multímetro entre ellas (y el
+// cuerpo del aparato en el medio). En modo Corriente con el puente
+// válido el cable lleva la corriente de la rama: viajan partículas
+// por él como por un cable normal. Si hay error de cortocircuito,
+// el cable se pinta en rojo. En modo Voltaje el cable es gris: las
+// sondas casi no dejan pasar corriente.
+fun DrawScope.dibujarSondas(
+    modelo: CircuitModel,
+    escala: Float,
+    desplazamiento: Offset,
+    sondaRoja: String?,
+    sondaNegra: String?,
+    errorCortocircuito: Boolean,
+    puenteValido: Boolean,
+    corrientePuenteAmperios: Double = 0.0,
+    enMarcha: Boolean = true,
+    tiempoMs: Long = 0L
+) {
+    val posiciones = posicionesPines(modelo)
+    val posRoja = sondaRoja?.let { posiciones[it] }
+        ?.let { mundoAPantalla(it, escala, desplazamiento) }
+    val posNegra = sondaNegra?.let { posiciones[it] }
+        ?.let { mundoAPantalla(it, escala, desplazamiento) }
+    if (posRoja != null && posNegra != null) {
+        val colorCable = when {
+            errorCortocircuito -> CircuitColors.Coral
+            puenteValido -> CircuitColors.Emerald
+            else -> CircuitColors.OnSurfaceVariant
+        }
+        drawLine(
+            color = colorCable,
+            start = posRoja,
+            end = posNegra,
+            strokeWidth = 3f
+        )
+        // Cuerpo del multímetro en el medio del cable.
+        val centro = Offset(
+            (posRoja.x + posNegra.x) / 2f,
+            (posRoja.y + posNegra.y) / 2f
+        )
+        drawCircle(color = CircuitColors.SurfaceAlt, radius = 17f, center = centro)
+        drawCircle(
+            color = CircuitColors.Cyan,
+            radius = 17f,
+            center = centro,
+            style = Stroke(width = 2.5f)
+        )
+        drawCircle(color = CircuitColors.Cyan, radius = 5f, center = centro)
+        if (puenteValido && enMarcha && abs(corrientePuenteAmperios) > 0.0005) {
+            dibujarParticulas(
+                listOf(posRoja, posNegra),
+                corrientePuenteAmperios,
+                tiempoMs
+            )
+        }
+    }
+    // Banana roja: roja con aro blanco. Banana negra: gris oscura
+    // con aro blanco (negra pura no se vería sobre el negro).
+    posRoja?.let {
+        drawCircle(color = CircuitColors.WirePositive, radius = 13f, center = it)
+        drawCircle(
+            color = androidx.compose.ui.graphics.Color.White,
+            radius = 13f,
+            center = it,
+            style = Stroke(width = 2f)
+        )
+    }
+    posNegra?.let {
+        drawCircle(color = Color(0xFF4A4A4A), radius = 13f, center = it)
+        drawCircle(
+            color = androidx.compose.ui.graphics.Color.White,
+            radius = 13f,
+            center = it,
+            style = Stroke(width = 2f)
+        )
     }
 }
 

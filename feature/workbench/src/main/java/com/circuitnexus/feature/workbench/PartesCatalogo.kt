@@ -36,10 +36,19 @@ data class ParteDef(
     val valorMax: Float,
     // Paso al que se redondea el valor (0,1 V y 0,1 Hz). La
     // resistencia no usa paso lineal: es escala logarítmica (10 Ω a
-    // 10 kΩ) y se redondea a 3 cifras significativas en el ViewModel.
+    // 1 GΩ) y se redondea a 3 cifras significativas en el ViewModel.
     val valorPaso: Float,
-    val escalaLog: Boolean = false
-)
+    val escalaLog: Boolean = false,
+    // Segundo tramo (solo la batería): por debajo de `umbralPaso2`
+    // se usa `valorPaso` (0,1 V) y desde ahí `valorPaso2` (1 V).
+    // Así la perilla llega fina a 5,0 V y gruesa hasta 120 V.
+    val valorPaso2: Float = 0f,
+    val umbralPaso2: Float = Float.MAX_VALUE
+) {
+    // ¿Este ajuste tiene dos tramos de paso (batería: 0,1 V y 1 V)?
+    fun tieneDosTramos(): Boolean =
+        valorPaso2 > 0f && umbralPaso2 > valorMin && umbralPaso2 < valorMax
+}
 
 // Catálogo de las 5 piezas que la app conoce (las de los ejemplos).
 // La batería usa "a" = lado negativo y "b" = lado positivo; en las
@@ -62,9 +71,11 @@ object PartesCatalogo {
         ajusteNombreRes = StringsR.string.wb_setting_voltage,
         unidadRes = StringsR.string.wb_unit_volt,
         valorDefecto = 9f,
-        valorMin = 1.5f,
-        valorMax = 12f,
-        valorPaso = 0.1f
+        valorMin = 0.1f,
+        valorMax = 120f,
+        valorPaso = 0.1f,
+        valorPaso2 = 1f,
+        umbralPaso2 = 12f
     )
 
     val resistencia = ParteDef(
@@ -78,7 +89,7 @@ object PartesCatalogo {
         unidadRes = StringsR.string.wb_unit_ohm,
         valorDefecto = 330f,
         valorMin = 10f,
-        valorMax = 10000f,
+        valorMax = 1000000000f,
         valorPaso = 10f,
         escalaLog = true
     )
