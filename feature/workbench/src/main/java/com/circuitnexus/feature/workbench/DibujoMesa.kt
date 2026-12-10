@@ -6,11 +6,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.sp
 import com.circuitnexus.core.data.model.CircuitModel
 import com.circuitnexus.core.data.model.ComponenteData
@@ -31,12 +32,12 @@ fun formatearValor(valor: Float): String {
 fun DrawScope.dibujarCuadricula(
     escala: Float,
     desplazamiento: Offset,
-    tamano: IntSize
+    tamano: Size
 ) {
     val paso = CELDA_MUNDO * escala
     if (paso < 14f) return // muy lejos: la cuadrícula solo ensucia
-    val ancho = tamano.width.toFloat()
-    val alto = tamano.height.toFloat()
+    val ancho = tamano.width
+    val alto = tamano.height
     var x = desplazamiento.x % paso
     if (x > 0) x -= paso
     var columna = ((desplazamiento.x / paso).toInt())
@@ -82,7 +83,7 @@ fun DrawScope.dibujarCable(
     drawPath(
         path = ruta,
         color = color,
-        style = Stroke(width = ancho, cap = Stroke.Cap.Round, join = Stroke.Join.Round)
+        style = Stroke(width = ancho, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
 }
 
@@ -115,7 +116,7 @@ fun DrawScope.dibujarSimbolo(
     textMeasurer: TextMeasurer
 ) {
     val s = tamano
-    val trazo = Stroke(width = 3f, cap = Stroke.Cap.Round, join = Stroke.Join.Round)
+    val trazo = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     when (tipo) {
         "bateria" -> {
             // Dos barras: larga (+) y corta (−).
@@ -124,14 +125,14 @@ fun DrawScope.dibujarSimbolo(
                 start = Offset(centro.x - s * 0.16f, centro.y - s * 0.32f),
                 end = Offset(centro.x - s * 0.16f, centro.y + s * 0.32f),
                 strokeWidth = s * 0.09f,
-                cap = Stroke.Cap.Round
+                cap = StrokeCap.Round
             )
             drawLine(
                 color = CircuitColors.Battery,
                 start = Offset(centro.x + s * 0.16f, centro.y - s * 0.16f),
                 end = Offset(centro.x + s * 0.16f, centro.y + s * 0.16f),
                 strokeWidth = s * 0.09f,
-                cap = Stroke.Cap.Round
+                cap = StrokeCap.Round
             )
         }
         "resistencia" -> {
@@ -157,7 +158,7 @@ fun DrawScope.dibujarSimbolo(
                 start = Offset(centro.x - s * 0.28f, centro.y + s * 0.30f),
                 end = Offset(centro.x + s * 0.28f, centro.y + s * 0.30f),
                 strokeWidth = 3f,
-                cap = Stroke.Cap.Round
+                cap = StrokeCap.Round
             )
             // Dos flechitas de luz.
             drawLine(
@@ -165,14 +166,14 @@ fun DrawScope.dibujarSimbolo(
                 start = Offset(centro.x + s * 0.30f, centro.y - s * 0.05f),
                 end = Offset(centro.x + s * 0.42f, centro.y - s * 0.20f),
                 strokeWidth = 2.5f,
-                cap = Stroke.Cap.Round
+                cap = StrokeCap.Round
             )
             drawLine(
                 color = colorLed,
                 start = Offset(centro.x + s * 0.16f, centro.y - s * 0.14f),
                 end = Offset(centro.x + s * 0.28f, centro.y - s * 0.29f),
                 strokeWidth = 2.5f,
-                cap = Stroke.Cap.Round
+                cap = StrokeCap.Round
             )
         }
         "interruptor" -> {
@@ -195,7 +196,7 @@ fun DrawScope.dibujarSimbolo(
                 start = izq,
                 end = fin,
                 strokeWidth = 3.5f,
-                cap = Stroke.Cap.Round
+                cap = StrokeCap.Round
             )
         }
         "555" -> {

@@ -21,15 +21,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -142,7 +142,7 @@ fun WorkbenchScreen(
                 enabled = estado.puedeDeshacer
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Undo,
+                    imageVector = Icons.AutoMirrored.Filled.Undo,
                     contentDescription = stringResource(StringsR.string.wb_undo),
                     tint = if (estado.puedeDeshacer) {
                         CircuitColors.OnSurface
@@ -156,7 +156,7 @@ fun WorkbenchScreen(
                 enabled = estado.puedeRehacer
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Redo,
+                    imageVector = Icons.AutoMirrored.Filled.Redo,
                     contentDescription = stringResource(StringsR.string.wb_redo),
                     tint = if (estado.puedeRehacer) {
                         CircuitColors.OnSurface
@@ -276,7 +276,7 @@ fun WorkbenchScreen(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .onSizeChanged { viewModel.onTamanoCanvas(it) }
+                    .onGloballyPositioned { viewModel.onTamanoCanvas(it.size) }
                     .pointerInput(Unit) {
                         while (true) {
                             detectTransformGestures { centroide, pan, zoom, _ ->
