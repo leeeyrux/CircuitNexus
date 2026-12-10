@@ -44,11 +44,14 @@ object PlantillasCircuito {
 
     // LED que parpadea: batería → Cerebro de Pulsos → resistencia → LED.
     // El 555 es el que hace parpadear (su velocidad se ajusta en la mesa).
+    // Cuadrícula limpia: fila de arriba con batería, resistencia y LED;
+    // el 555 abajo a la izquierda; el cable de vuelta corre por abajo
+    // de todo (carril de retorno), sin cruzar piezas.
     private fun ledParpadea(): Pair<List<ComponenteData>, List<CableData>> {
-        val bateria = nueva(TiposPieza.BATERIA, 0f, 1f, valor = 9f)
-        val cerebro = nueva(TiposPieza.CEREBRO, 3f, 0f, valor = 1f)
-        val resistencia = nueva(TiposPieza.RESISTENCIA, 6f, 1f, valor = 330f)
-        val led = nueva(TiposPieza.LED, 9f, 1f, color = 0)
+        val bateria = nueva(TiposPieza.BATERIA, 0f, 0f, valor = 9f)
+        val cerebro = nueva(TiposPieza.CEREBRO, 3f, 2f, valor = 1f)
+        val resistencia = nueva(TiposPieza.RESISTENCIA, 6f, 0f, valor = 330f)
+        val led = nueva(TiposPieza.LED, 9f, 0f, color = 0)
         val cables = listOf(
             cable(bateria, "b", cerebro, "8"),
             cable(bateria, "a", cerebro, "1"),
@@ -61,12 +64,15 @@ object PlantillasCircuito {
 
     // Alarma con 555: la puerta es el interruptor; al cerrarlo suena
     // (aquí lo marca el LED) con el Cerebro de Pulsos.
+    // Misma cuadrícula que el LED: fila de arriba con batería,
+    // interruptor, resistencia y LED; el 555 abajo; el cable de
+    // vuelta corre por abajo de todo.
     private fun alarma555(): Pair<List<ComponenteData>, List<CableData>> {
-        val bateria = nueva(TiposPieza.BATERIA, 0f, 1f, valor = 9f)
-        val interruptor = nueva(TiposPieza.INTERRUPTOR, 3f, 1f, valor = 0f)
-        val cerebro = nueva(TiposPieza.CEREBRO, 6f, 0f, valor = 2f)
-        val resistencia = nueva(TiposPieza.RESISTENCIA, 9f, 1f, valor = 330f)
-        val led = nueva(TiposPieza.LED, 12f, 1f, color = 0)
+        val bateria = nueva(TiposPieza.BATERIA, 0f, 0f, valor = 9f)
+        val interruptor = nueva(TiposPieza.INTERRUPTOR, 3f, 0f, valor = 0f)
+        val cerebro = nueva(TiposPieza.CEREBRO, 5f, 2f, valor = 2f)
+        val resistencia = nueva(TiposPieza.RESISTENCIA, 8f, 0f, valor = 330f)
+        val led = nueva(TiposPieza.LED, 11f, 0f, color = 0)
         val cables = listOf(
             cable(bateria, "b", interruptor, "a"),
             cable(interruptor, "b", cerebro, "8"),
@@ -80,15 +86,19 @@ object PlantillasCircuito {
 
     // Semáforo: un Cerebro de Pulsos reparte a tres luces (roja, ámbar
     // y verde), cada una con su resistencia.
+    // Cuadrícula limpia: batería arriba a la izquierda, 555 abajo de
+    // ella, y tres filas (una por luz) con resistencia + LED; cada
+    // cable de vuelta baja por su propio carril hasta la batería, sin
+    // cruzar piezas ni otros cables.
     private fun semaforo(): Pair<List<ComponenteData>, List<CableData>> {
-        val bateria = nueva(TiposPieza.BATERIA, 0f, 2f, valor = 9f)
-        val cerebro = nueva(TiposPieza.CEREBRO, 3f, 1f, valor = 1f)
-        val rRojo = nueva(TiposPieza.RESISTENCIA, 6f, 0f, valor = 330f)
-        val ledRojo = nueva(TiposPieza.LED, 9f, 0f, color = 0)
-        val rAmbar = nueva(TiposPieza.RESISTENCIA, 6f, 2f, valor = 330f)
-        val ledAmbar = nueva(TiposPieza.LED, 9f, 2f, color = 3)
-        val rVerde = nueva(TiposPieza.RESISTENCIA, 6f, 4f, valor = 330f)
-        val ledVerde = nueva(TiposPieza.LED, 9f, 4f, color = 1)
+        val bateria = nueva(TiposPieza.BATERIA, 0f, 0f, valor = 9f)
+        val cerebro = nueva(TiposPieza.CEREBRO, 3f, 2f, valor = 1f)
+        val rRojo = nueva(TiposPieza.RESISTENCIA, 7f, 0f, valor = 330f)
+        val ledRojo = nueva(TiposPieza.LED, 10f, 0f, color = 0)
+        val rAmbar = nueva(TiposPieza.RESISTENCIA, 7f, 3f, valor = 330f)
+        val ledAmbar = nueva(TiposPieza.LED, 10f, 3f, color = 3)
+        val rVerde = nueva(TiposPieza.RESISTENCIA, 7f, 6f, valor = 330f)
+        val ledVerde = nueva(TiposPieza.LED, 10f, 6f, color = 1)
         val cables = listOf(
             cable(bateria, "b", cerebro, "8"),
             cable(bateria, "a", cerebro, "1"),

@@ -95,8 +95,9 @@ fun DrawScope.dibujarCables(
 ) {
     val pines = posicionesPines(modelo)
     val direcciones = direccionesPines(modelo)
+    val obstaculos = rectangulosPiezas(modelo)
     for (cable in modelo.cables) {
-        val puntosMundo = puntosCableModelo(cable, pines, direcciones) ?: continue
+        val puntosMundo = puntosCableModelo(cable, pines, direcciones, obstaculos) ?: continue
         val puntosPantalla = puntosMundo.map { mundoAPantalla(it, escala, desplazamiento) }
         dibujarCable(puntosPantalla, CircuitColors.Emerald)
     }

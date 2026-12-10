@@ -72,7 +72,6 @@ class WorkbenchViewModel(
     private var gestoEnCurso = false
     private var modoGesto = ModoGesto.NINGUNO
     private var parteArrastradaId: String? = null
-    private var ultimoFinGestoMs = 0L
     // Foto del modelo antes de un arrastre de deslizador (para que
     // deshacer quite el cambio entero, no cada milímetro).
     private var ajustePendiente: CircuitModel? = null
@@ -211,7 +210,6 @@ class WorkbenchViewModel(
     // Un toque en el canvas: primero un pin (conectar), luego una
     // pieza (seleccionar), si no, vacío (quitar la selección).
     fun tocar(puntoPantalla: Offset) {
-        if (System.currentTimeMillis() - ultimoFinGestoMs < 150) return
         val estado = _estado.value
         val modelo = estado.modelo ?: return
         val mundo = pantallaAMundo(puntoPantalla, estado.escala, estado.desplazamiento)
@@ -277,57 +275,65 @@ class WorkbenchViewModel(
         _aviso.tryEmit(StringsR.string.wb_wire_deleted)
     }
 
-    // --- Gestos (pan / zoom / arrastrar pieza) ---
+    // --- Gestos (un solo detector en la pantalla decide el modo en el DOWN) ---
+    //
+    // La pantalla decide el modo al apoyar el dedo (pin → tocar,
+    // pieza → arrastrar, vacío → cámara) y luego reparte los deltas.
+    // Antes el modo se decidía en el primer movimiento, cuando el
+    // dedo ya se había salido del borde de la pieza y la mesa lo
+    // tomaba como mover la cámara: por eso las piezas se sentían
+    // fijas y solo se movía el fondo.
 
-    fun gestoTransformar(centroide: Offset, pan: Offset, zoom: Float) {
+    // Empieza a arrastrar una pieza (el modo se decidió en el DOWN,
+    // con la pieza bajo el dedo): foto para deshacer + selección.
+    fun iniciarArrastrePieza(piezaId: String) {
+        val modelo = _estado.value.modelo ?: return
+        if (modelo.componentes.none { it.id == piezaId }) return
+        gestoEnCurso = true
+        modoGesto = ModoGesto.MOVER
+        parteArrastradaId = piezaId
+        empujarDeshacer()
+        _estado.update { it.copy(seleccionId = piezaId) }
+    }
+
+    // Mueve la pieza arrastrada con el dedo, en vivo (sin snap: el
+    // snap a celdas y el imán a pines son al soltar, en gestoTerminado).
+    fun moverPiezaDelta(panPantalla: Offset) {
+        if (modoGesto != ModoGesto.MOVER) return
+        val id = parteArrastradaId ?: return
         val estado = _estado.value
-        val modelo = estado.modelo ?: return
-        if (!gestoEnCurso) {
-            gestoEnCurso = true
-            val mundo = pantallaAMundo(centroide, estado.escala, estado.desplazamiento)
-            val pieza = if (zoom == 1f) piezaEnPunto(mundo, modelo) else null
-            if (pieza != null) {
-                modoGesto = ModoGesto.MOVER
-                parteArrastradaId = pieza.id
-                empujarDeshacer()
-                _estado.update { it.copy(seleccionId = pieza.id) }
-            } else {
-                modoGesto = ModoGesto.CAMARA
-            }
+        val actual = estado.modelo ?: return
+        val dxCeldas = panPantalla.x / estado.escala / CELDA_MUNDO
+        val dyCeldas = panPantalla.y / estado.escala / CELDA_MUNDO
+        val piezas = actual.componentes.map {
+            if (it.id == id) it.copy(x = it.x + dxCeldas, y = it.y + dyCeldas) else it
         }
-        when (modoGesto) {
-            ModoGesto.MOVER -> {
-                val id = parteArrastradaId ?: return
-                val dxCeldas = pan.x / estado.escala / CELDA_MUNDO
-                val dyCeldas = pan.y / estado.escala / CELDA_MUNDO
-                val actual = _estado.value.modelo ?: return
-                val piezas = actual.componentes.map {
-                    if (it.id == id) it.copy(x = it.x + dxCeldas, y = it.y + dyCeldas) else it
-                }
-                _estado.update {
-                    it.copy(
-                        modelo = actual.copy(componentes = piezas),
-                        puedeDeshacer = pilaDeshacer.isNotEmpty()
-                    )
-                }
-            }
-            ModoGesto.CAMARA -> {
-                val nuevaEscala = (estado.escala * zoom).coerceIn(0.4f, 2.5f)
-                val factor = nuevaEscala / estado.escala
-                val nuevoDesplazamiento =
-                    centroide - (centroide - estado.desplazamiento) * factor + pan
-                _estado.update {
-                    it.copy(escala = nuevaEscala, desplazamiento = nuevoDesplazamiento)
-                }
-            }
-            ModoGesto.NINGUNO -> Unit
+        _estado.update {
+            it.copy(
+                modelo = actual.copy(componentes = piezas),
+                puedeDeshacer = pilaDeshacer.isNotEmpty()
+            )
+        }
+    }
+
+    // Mueve la cámara: pan con el dedo o pellizco (zoom alrededor
+    // del centroide). También marca el gesto en curso.
+    fun moverCamara(centroide: Offset, pan: Offset, zoom: Float) {
+        val estado = _estado.value
+        gestoEnCurso = true
+        modoGesto = ModoGesto.CAMARA
+        val nuevaEscala = (estado.escala * zoom).coerceIn(0.4f, 2.5f)
+        val factor = nuevaEscala / estado.escala
+        val nuevoDesplazamiento =
+            centroide - (centroide - estado.desplazamiento) * factor + pan
+        _estado.update {
+            it.copy(escala = nuevaEscala, desplazamiento = nuevoDesplazamiento)
         }
     }
 
     fun gestoTerminado() {
         if (!gestoEnCurso) return
         gestoEnCurso = false
-        ultimoFinGestoMs = System.currentTimeMillis()
         if (modoGesto == ModoGesto.MOVER) {
             val id = parteArrastradaId
             val modelo = _estado.value.modelo

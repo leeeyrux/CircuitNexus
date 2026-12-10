@@ -9,8 +9,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +47,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +59,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.withTimeoutOrNull
 import com.circuitnexus.core.data.model.ComponenteData
 import com.circuitnexus.core.strings.R as StringsR
 import com.circuitnexus.core.ui.components.CircuitCard
@@ -249,6 +253,8 @@ fun WorkbenchScreen(
                 stringResource(StringsR.string.wb_hint_empty)
             estado.pinPendienteId != null ->
                 stringResource(StringsR.string.wb_hint_connect)
+            estado.seleccionId != null ->
+                stringResource(StringsR.string.wb_hint_drag)
             else -> null
         }
         if (pista != null) {
@@ -277,20 +283,7 @@ fun WorkbenchScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .onGloballyPositioned { viewModel.onTamanoCanvas(it.size) }
-                    .pointerInput(Unit) {
-                        while (true) {
-                            detectTransformGestures { centroide, pan, zoom, _ ->
-                                viewModel.gestoTransformar(centroide, pan, zoom)
-                            }
-                            viewModel.gestoTerminado()
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = { viewModel.tocar(it) },
-                            onLongPress = { viewModel.pulsacionLarga(it) }
-                        )
-                    }
+                    .pointerInput(Unit) { gestosMesa(viewModel) }
             ) {
                 if (estado.mostrarCuadricula) {
                     dibujarCuadricula(estado.escala, estado.desplazamiento, size)
@@ -578,4 +571,146 @@ private fun copiarAlPortapapeles(context: Context, texto: String) {
             texto
         )
     )
+}
+
+// Modo de un gesto en la mesa, decidido al apoyar el dedo.
+private enum class ModoDetector { PENDIENTE, MOVER, CAMARA }
+
+// Un solo detector para todos los gestos de la mesa. Decide el modo
+// en el DOWN (posición inicial: pieza → arrastrar, resto → cámara)
+// y luego reparte los deltas; un toque es un gesto que se suelta sin
+// haberse movido más allá del slop, y la pulsación larga es quedarse
+// quieto el tiempo de pulsación larga. Antes había dos detectores
+// peleando (transformar + toques) y el modo se decidía en el primer
+// movimiento, con el centroide ya movido fuera de la pieza: por eso
+// las piezas se sentían fijas y solo se movía el fondo.
+private suspend fun PointerInputScope.gestosMesa(viewModel: WorkbenchViewModel) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        val estado = viewModel.estado.value
+        val modelo = estado.modelo
+        if (modelo == null) {
+            // Sin modelo cargado: esperar a que se suelten los dedos.
+            var quedan = true
+            while (quedan) {
+                val evento = awaitPointerEvent()
+                quedan = evento.changes.any { it.pressed }
+            }
+            return@awaitEachGesture
+        }
+        // Qué hay bajo el dedo al apoyar (antes de que se mueva).
+        val mundoDown = pantallaAMundo(down.position, estado.escala, estado.desplazamiento)
+        val radioPin = 28f / estado.escala
+        val pinDown = pinEnPunto(mundoDown, modelo, radioPin)
+        val piezaDown = if (pinDown == null) piezaEnPunto(mundoDown, modelo) else null
+        val cableDown = if (pinDown == null && piezaDown == null) {
+            cableEnPunto(mundoDown, modelo, 16f / estado.escala)
+        } else {
+            null
+        }
+
+        var modo = ModoDetector.PENDIENTE
+        var ultimas = mapOf(down.id to down.position)
+        var pulsacionLargaHecha = false
+        val inicioMs = System.currentTimeMillis()
+        var terminado = false
+
+        while (!terminado) {
+            // Esperar el siguiente evento; si aún no se decidió el
+            // modo, el tope es el tiempo de pulsación larga para que
+            // se dispare aunque el dedo esté quieto.
+            val restanteLp = viewConfiguration.longPressTimeoutMillis -
+                (System.currentTimeMillis() - inicioMs)
+            val evento = if (modo == ModoDetector.PENDIENTE && !pulsacionLargaHecha && restanteLp > 0) {
+                withTimeoutOrNull(restanteLp) { awaitPointerEvent() }
+            } else {
+                awaitPointerEvent()
+            }
+            if (evento == null) {
+                // Pulsación larga sin moverse ni soltar.
+                pulsacionLargaHecha = true
+                if (cableDown != null) viewModel.pulsacionLarga(down.position)
+                continue
+            }
+            val cambios = evento.changes
+            val principal = cambios.firstOrNull { it.id == down.id }
+            if (principal == null || !principal.pressed) {
+                // Se soltó el dedo principal: fin del gesto.
+                when (modo) {
+                    ModoDetector.PENDIENTE -> {
+                        if (!pulsacionLargaHecha) viewModel.tocar(down.position)
+                    }
+                    else -> viewModel.gestoTerminado()
+                }
+                terminado = true
+                continue
+            }
+            val presionados = cambios.filter { it.pressed }
+            if (presionados.size > 1) {
+                // Pellizco: cámara (zoom + pan). Si se arrastraba una
+                // pieza, ese arrastre se termina con snap antes.
+                if (modo == ModoDetector.MOVER) viewModel.gestoTerminado()
+                modo = ModoDetector.CAMARA
+                val actuales = presionados.associate { it.id to it.position }
+                val comunes = actuales.keys.intersect(ultimas.keys)
+                if (comunes.size >= 2) {
+                    val antes = comunes.map { ultimas.getValue(it) }
+                    val ahora = comunes.map { actuales.getValue(it) }
+                    val centroAntes = promedio(antes)
+                    val centroAhora = promedio(ahora)
+                    val pan = centroAhora - centroAntes
+                    val spanAntes = (antes[1] - antes[0]).getDistance()
+                    val spanAhora = (ahora[1] - ahora[0]).getDistance()
+                    val zoom = if (spanAntes > 0.001f) spanAhora / spanAntes else 1f
+                    viewModel.moverCamara(centroAhora, pan, zoom)
+                }
+                ultimas = actuales
+                continue
+            }
+            // Un solo dedo.
+            if (modo == ModoDetector.PENDIENTE) {
+                val distancia = (principal.position - down.position).getDistance()
+                if (distancia > viewConfiguration.touchSlop.toFloat()) {
+                    if (piezaDown != null) {
+                        modo = ModoDetector.MOVER
+                        viewModel.iniciarArrastrePieza(piezaDown.id)
+                        // El primer delta es el recorrido total desde
+                        // el DOWN: la pieza queda pegada al dedo.
+                        viewModel.moverPiezaDelta(principal.position - down.position)
+                    } else {
+                        modo = ModoDetector.CAMARA
+                        viewModel.moverCamara(
+                            principal.position,
+                            principal.position - down.position,
+                            1f
+                        )
+                    }
+                    ultimas = mapOf(principal.id to principal.position)
+                    continue
+                }
+                if (!pulsacionLargaHecha &&
+                    System.currentTimeMillis() - inicioMs >=
+                    viewConfiguration.longPressTimeoutMillis
+                ) {
+                    pulsacionLargaHecha = true
+                    if (cableDown != null) viewModel.pulsacionLarga(down.position)
+                }
+            } else {
+                val anterior = ultimas[principal.id] ?: principal.position
+                val delta = principal.position - anterior
+                if (modo == ModoDetector.MOVER) {
+                    viewModel.moverPiezaDelta(delta)
+                } else {
+                    viewModel.moverCamara(principal.position, delta, 1f)
+                }
+                ultimas = mapOf(principal.id to principal.position)
+            }
+        }
+    }
+}
+
+// Promedio de varios puntos (centroide de los dedos).
+private fun promedio(puntos: List<Offset>): Offset {
+    val suma = puntos.fold(Offset.Zero) { acc, p -> acc + p }
+    return suma / puntos.size.toFloat()
 }

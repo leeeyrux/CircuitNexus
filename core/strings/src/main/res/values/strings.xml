@@ -82,6 +82,7 @@
     <!-- Mesa de trabajo (Fase 2) -->
     <string name="wb_hint_empty">Toca una pieza de abajo para ponerla en la mesa</string>
     <string name="wb_hint_connect">Ahora toca otro pin para conectar el cable</string>
+    <string name="wb_hint_drag">Arrastra la pieza con el dedo para moverla</string>
     <string name="wb_undo">Deshacer</string>
     <string name="wb_redo">Rehacer</string>
     <string name="wb_back">Volver</string>

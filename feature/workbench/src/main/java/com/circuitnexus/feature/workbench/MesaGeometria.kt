@@ -1,11 +1,12 @@
 package com.circuitnexus.feature.workbench
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.circuitnexus.core.data.model.CableData
 import com.circuitnexus.core.data.model.CircuitModel
 import com.circuitnexus.core.data.model.ComponenteData
+import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 // Geometría de la mesa: todo en unidades de mundo (1 celda = 80).
@@ -115,41 +116,161 @@ fun direccionesPines(modelo: CircuitModel): Map<String, Offset> {
     return mapa
 }
 
-// Un punto de una curva de Bézier cúbica.
-fun puntoBezier(p0: Offset, p1: Offset, p2: Offset, p3: Offset, t: Float): Offset {
-    val u = 1f - t
-    val a = u * u * u
-    val b = 3f * u * u * t
-    val c = 3f * u * t * t
-    val d = t * t * t
-    return Offset(
-        a * p0.x + b * p1.x + c * p2.x + d * p3.x,
-        a * p0.y + b * p1.y + c * p2.y + d * p3.y
-    )
+// Eje dominante de una dirección (horizontal o vertical, unitario):
+// el cable sale del pin por este eje.
+fun ejeDominante(dir: Offset): Offset =
+    if (abs(dir.x) >= abs(dir.y)) {
+        Offset(if (dir.x >= 0f) 1f else -1f, 0f)
+    } else {
+        Offset(0f, if (dir.y >= 0f) 1f else -1f)
+    }
+
+// Los puntos de un cable ortogonal entre dos pines (en mundo),
+// estilo Proteus: solo tramos horizontales y verticales, siguiendo
+// la cuadrícula, nunca curvas libres. Sale de cada pin por su eje
+// dominante (un stub de media celda) y entre los dos stubs une con
+// una L (una esquina) o, si la L cruzaría una pieza, con una Z por
+// un carril libre a 1-2 celdas. Devuelve la polilínea completa
+// (desde, ..., hasta); el dibujo la traza tal cual y la pulsación
+// larga para borrar recorre los mismos tramos rectos.
+fun puntosCable(
+    desde: Offset,
+    dirDesde: Offset,
+    hasta: Offset,
+    dirHasta: Offset,
+    obstaculos: List<Rect> = emptyList()
+): List<Offset> {
+    val ejeDesde = ejeDominante(dirDesde)
+    val ejeHasta = ejeDominante(dirHasta)
+    val mediaCelda = CELDA_MUNDO / 2f
+    val a = desde + ejeDesde * mediaCelda
+    val b = hasta + ejeHasta * mediaCelda
+
+    // Candidatos en orden de preferencia: recto (pines alineados),
+    // L (primero la que sigue el eje de salida del pin), L al revés,
+    // y Z por carriles libres a 1-2 celdas del tramo largo.
+    val candidatos = mutableListOf<List<Offset>>()
+    if (abs(a.x - b.x) < 1f || abs(a.y - b.y) < 1f) {
+        candidatos += listOf(a, b)
+    }
+    val lHorizontalPrimero = listOf(a, Offset(b.x, a.y), b)
+    val lVerticalPrimero = listOf(a, Offset(a.x, b.y), b)
+    if (ejeDesde.x != 0f) {
+        candidatos += lHorizontalPrimero
+        candidatos += lVerticalPrimero
+    } else {
+        candidatos += lVerticalPrimero
+        candidatos += lHorizontalPrimero
+    }
+    for (d in listOf(CELDA_MUNDO, -CELDA_MUNDO, CELDA_MUNDO * 2f, -CELDA_MUNDO * 2f)) {
+        if (ejeDesde.x != 0f) {
+            val carrilY = a.y + d
+            candidatos += listOf(a, Offset(a.x, carrilY), Offset(b.x, carrilY), b)
+        } else {
+            val carrilX = a.x + d
+            candidatos += listOf(a, Offset(carrilX, a.y), Offset(carrilX, b.y), b)
+        }
+    }
+    // La primera ruta limpia gana; si ninguna lo es, la más corta.
+    val elegida = candidatos.firstOrNull { rutaLimpia(it, obstaculos) }
+        ?: candidatos.minByOrNull { largoRuta(it) }
+        ?: listOf(a, b)
+    return (listOf(desde) + elegida + listOf(hasta)).sinRepetidosSeguidos()
 }
 
-// Los puntos de un cable curvo entre dos pines (en mundo). Los puntos
-// de control salen en la dirección de cada pin, así el cable no cruza
-// por encima de la pieza.
-fun puntosCable(desde: Offset, dirDesde: Offset, hasta: Offset, dirHasta: Offset): List<Offset> {
-    val distancia = hypot(hasta.x - desde.x, hasta.y - desde.y)
-    val empuje = max(60f, distancia / 3f)
-    val p1 = desde + dirDesde * empuje
-    val p2 = hasta + dirHasta * empuje
-    return (0..24).map { i -> puntoBezier(desde, p1, p2, hasta, i / 24f) }
+// Largo total de una ruta (suma de sus tramos).
+fun largoRuta(puntos: List<Offset>): Float {
+    var largo = 0f
+    for (i in 0 until puntos.size - 1) {
+        largo += hypot(puntos[i + 1].x - puntos[i].x, puntos[i + 1].y - puntos[i].y)
+    }
+    return largo
+}
+
+// Quita puntos repetidos seguidos (tramos de largo cero).
+fun List<Offset>.sinRepetidosSeguidos(): List<Offset> {
+    val salida = mutableListOf<Offset>()
+    for (p in this) {
+        if (salida.isEmpty() || hypot(p.x - salida.last().x, p.y - salida.last().y) > 0.5f) {
+            salida += p
+        }
+    }
+    return salida
+}
+
+// ¿La ruta cruza alguna pieza? Los tramos se prueban contra los
+// rectángulos de las piezas encogidos un poco (6 unidades), para que
+// rozar el borde no cuente como cruzar: el stub sale del pin, que
+// está justo en el borde de su pieza.
+fun rutaLimpia(ruta: List<Offset>, obstaculos: List<Rect>): Boolean {
+    if (obstaculos.isEmpty()) return true
+    val encogidos = obstaculos.map { it.deflate(6f) }
+    for (i in 0 until ruta.size - 1) {
+        val p = ruta[i]
+        val q = ruta[i + 1]
+        for (rect in encogidos) {
+            if (segmentoCruzaRect(p, q, rect)) return false
+        }
+    }
+    return true
+}
+
+// ¿El segmento cruza el rectángulo? (Rozar el borde no cuenta.)
+fun segmentoCruzaRect(a: Offset, b: Offset, rect: Rect): Boolean {
+    if (rect.contains(a) || rect.contains(b)) return true
+    val esquinas = listOf(
+        Offset(rect.left, rect.top),
+        Offset(rect.right, rect.top),
+        Offset(rect.right, rect.bottom),
+        Offset(rect.left, rect.bottom)
+    )
+    for (i in esquinas.indices) {
+        val c = esquinas[i]
+        val d = esquinas[(i + 1) % esquinas.size]
+        if (segmentosSeCruzan(a, b, c, d)) return true
+    }
+    return false
+}
+
+// ¿Los dos segmentos se cruzan (sin contar toques en los extremos)?
+fun segmentosSeCruzan(p1: Offset, p2: Offset, p3: Offset, p4: Offset): Boolean {
+    fun orient(a: Offset, b: Offset, c: Offset): Float =
+        (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+    val d1 = orient(p3, p4, p1)
+    val d2 = orient(p3, p4, p2)
+    val d3 = orient(p1, p2, p3)
+    val d4 = orient(p1, p2, p4)
+    return ((d1 > 0f) != (d2 > 0f)) && ((d3 > 0f) != (d4 > 0f))
+}
+
+// Rectángulos de las piezas del modelo (en mundo), para que el
+// trazado de cables los rodee en vez de cruzarlos.
+fun rectangulosPiezas(modelo: CircuitModel): List<Rect> {
+    val rects = mutableListOf<Rect>()
+    for (parte in modelo.componentes) {
+        val def = PartesCatalogo.porTipo(parte.tipo) ?: continue
+        val x0 = celdasAMundo(parte.x)
+        val y0 = celdasAMundo(parte.y)
+        val x1 = x0 + celdasAMundo(anchoRotado(def, parte.rotacion))
+        val y1 = y0 + celdasAMundo(altoRotado(def, parte.rotacion))
+        rects += Rect(x0, y0, x1, y1)
+    }
+    return rects
 }
 
 // Puntos de un cable del modelo (si un extremo ya no existe, null).
+// `obstaculos` son los rectángulos de las piezas (en mundo).
 fun puntosCableModelo(
     cable: CableData,
     pines: Map<String, Offset>,
-    direcciones: Map<String, Offset>
+    direcciones: Map<String, Offset>,
+    obstaculos: List<Rect> = emptyList()
 ): List<Offset>? {
     val desde = pines[cable.desde] ?: return null
     val hasta = pines[cable.hasta] ?: return null
     val dirDesde = direcciones[cable.desde] ?: Offset(1f, 0f)
     val dirHasta = direcciones[cable.hasta] ?: Offset(-1f, 0f)
-    return puntosCable(desde, dirDesde, hasta, dirHasta)
+    return puntosCable(desde, dirDesde, hasta, dirHasta, obstaculos)
 }
 
 // Distancia de un punto a un segmento (para saber si un toque cae
@@ -236,7 +357,7 @@ fun piezaEnPunto(puntoMundo: Offset, modelo: CircuitModel): ComponenteData? {
     return null
 }
 
-// El cable bajo un punto (muestreando su curva), o null.
+// El cable bajo un punto (recorriendo sus tramos rectos), o null.
 fun cableEnPunto(
     puntoMundo: Offset,
     modelo: CircuitModel,
@@ -244,8 +365,9 @@ fun cableEnPunto(
 ): CableData? {
     val pines = posicionesPines(modelo)
     val direcciones = direccionesPines(modelo)
+    val obstaculos = rectangulosPiezas(modelo)
     for (cable in modelo.cables) {
-        val puntos = puntosCableModelo(cable, pines, direcciones) ?: continue
+        val puntos = puntosCableModelo(cable, pines, direcciones, obstaculos) ?: continue
         for (i in 0 until puntos.size - 1) {
             if (distanciaASegmento(puntoMundo, puntos[i], puntos[i + 1]) < radioMundo) {
                 return cable
