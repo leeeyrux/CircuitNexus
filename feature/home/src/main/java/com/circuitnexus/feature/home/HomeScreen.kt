@@ -1,0 +1,293 @@
+package com.circuitnexus.feature.home
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.circuitnexus.core.data.db.CircuitEntity
+import com.circuitnexus.core.ui.components.CircuitCard
+import com.circuitnexus.core.ui.theme.CardShape
+import com.circuitnexus.core.ui.theme.CircuitColors
+import com.circuitnexus.core.ui.theme.PillShape
+import org.koin.compose.viewmodel.koinViewModel
+
+// "Mis Circuitos": la pantalla principal (pestaña Mesa).
+// Lista con búsqueda, estrella de favorito y menú por circuito.
+@Composable
+fun HomeScreen(
+    onAbrirDetalle: (Long) -> Unit,
+    viewModel: HomeViewModel = koinViewModel()
+) {
+    val circuitos by viewModel.circuitos.collectAsStateWithLifecycle()
+    val busqueda by viewModel.busqueda.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+            .padding(top = 20.dp)
+    ) {
+        Text(
+            text = "Mis Circuitos",
+            color = CircuitColors.OnSurface,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Tus circuitos, en este teléfono",
+            color = CircuitColors.OnSurfaceVariant,
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(16.dp))
+
+        TextField(
+            value = busqueda,
+            onValueChange = viewModel::onBusquedaCambiada,
+            placeholder = { Text("Buscar un circuito…") },
+            leadingIcon = {
+                Icon(Icons.Filled.Search, contentDescription = null)
+            },
+            singleLine = true,
+            shape = PillShape,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = CircuitColors.Surface,
+                unfocusedContainerColor = CircuitColors.Surface,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedTextColor = CircuitColors.OnSurface,
+                unfocusedTextColor = CircuitColors.OnSurface,
+                cursorColor = CircuitColors.Emerald,
+                focusedPlaceholderColor = CircuitColors.OnSurfaceVariant,
+                unfocusedPlaceholderColor = CircuitColors.OnSurfaceVariant,
+                focusedLeadingIconColor = CircuitColors.OnSurfaceVariant,
+                unfocusedLeadingIconColor = CircuitColors.OnSurfaceVariant
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(16.dp))
+
+        Button(
+            onClick = {
+                viewModel.crearCircuito()
+                Toast.makeText(context, "Circuito creado", Toast.LENGTH_SHORT).show()
+            },
+            colors = ButtonDefaults.buttonColors(
+                containerColor = CircuitColors.Emerald,
+                contentColor = CircuitColors.EmeraldOn
+            ),
+            shape = PillShape,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Text(
+                text = "+ Empezar Nuevo Circuito",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+
+        if (circuitos.isEmpty()) {
+            CircuitCard(title = "Nada por aquí") {
+                Text(
+                    text = if (busqueda.isBlank()) {
+                        "Todavía no tienes circuitos. Toca el botón verde para crear el primero."
+                    } else {
+                        "No encontré nada con ese nombre."
+                    },
+                    color = CircuitColors.OnSurfaceVariant,
+                    fontSize = 14.sp
+                )
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(
+                    items = circuitos,
+                    key = { it.id },
+                    contentType = { "circuito" }
+                ) { circuito ->
+                    CircuitoFila(
+                        circuito = circuito,
+                        onAbrir = { onAbrirDetalle(circuito.id) },
+                        onFavorito = { viewModel.cambiarFavorito(circuito) },
+                        onDuplicar = {
+                            viewModel.duplicar(circuito)
+                            Toast.makeText(context, "Copia creada", Toast.LENGTH_SHORT).show()
+                        },
+                        onCompartir = {
+                            copiarAlPortapapeles(context, viewModel.codigoDe(circuito))
+                            Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
+                        },
+                        onBorrar = {
+                            viewModel.borrar(circuito)
+                            Toast.makeText(context, "Circuito borrado", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CircuitoFila(
+    circuito: CircuitEntity,
+    onAbrir: () -> Unit,
+    onFavorito: () -> Unit,
+    onDuplicar: () -> Unit,
+    onCompartir: () -> Unit,
+    onBorrar: () -> Unit
+) {
+    var menuAbierto by remember { mutableStateOf(false) }
+
+    Surface(
+        shape = CardShape,
+        color = CircuitColors.Surface,
+        border = BorderStroke(1.dp, CircuitColors.Outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onAbrir() }
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = circuito.nombre,
+                    color = CircuitColors.OnSurface,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                val descripcion = leerDescripcion(circuito)
+                if (descripcion.isNotBlank()) {
+                    Text(
+                        text = descripcion,
+                        color = CircuitColors.OnSurfaceVariant,
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    text = formatearFecha(circuito.modificadoEn),
+                    color = CircuitColors.OnSurfaceVariant,
+                    fontSize = 11.sp
+                )
+            }
+            IconButton(onClick = onFavorito) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = if (circuito.favorito) "Quitar de favoritos" else "Marcar como favorito",
+                    tint = if (circuito.favorito) CircuitColors.Amber else CircuitColors.OnSurfaceDisabled
+                )
+            }
+            Box {
+                IconButton(onClick = { menuAbierto = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Más acciones",
+                        tint = CircuitColors.OnSurfaceVariant
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuAbierto,
+                    onDismissRequest = { menuAbierto = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Duplicar") },
+                        onClick = {
+                            menuAbierto = false
+                            onDuplicar()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Compartir código") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Share, contentDescription = null)
+                        },
+                        onClick = {
+                            menuAbierto = false
+                            onCompartir()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Borrar") },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Delete, contentDescription = null)
+                        },
+                        onClick = {
+                            menuAbierto = false
+                            onBorrar()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// La descripción vive dentro del JSON del modelo; si no se puede leer,
+// la fila se muestra sin descripción (no se rompe la lista).
+private fun leerDescripcion(circuito: CircuitEntity): String =
+    try {
+        kotlinx.serialization.json.Json
+            .decodeFromString<com.circuitnexus.core.data.model.CircuitModel>(circuito.datosJson)
+            .descripcion
+    } catch (e: Exception) {
+        ""
+    }
+
+private fun copiarAlPortapapeles(context: Context, texto: String) {
+    val clipboard =
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    clipboard.setPrimaryClip(ClipData.newPlainText("Circuito CN1", texto))
+}

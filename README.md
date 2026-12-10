@@ -1,16 +1,16 @@
-# Circuit Nexus — Fase 0: Cimientos
+# Circuit Nexus — Fase 1: Núcleo + Home
 
-**Estado:** Fase 0 (plan maestro: `plan-circuit-nexus-desde-cero.md`, 9 dic 2026).
-**Entrega:** app vacía que compila en verde, con la estructura de módulos y el sistema de diseño. Nada de funciones todavía.
+**Estado:** Fase 1 (plan maestro: `plan-circuit-nexus-desde-cero.md`, 9 dic 2026).
+**Entrega:** la app abre, muestra tus circuitos y guarda. Home real, base de datos, ajustes guardados y código CN1: para compartir.
 
 ## Qué hay en esta fase
 
-- Carpeta nueva, Gradle + catálogo de versiones (`gradle/libs.versions.toml`).
-- Estructura de módulos: `app`, `core/ui`, `core/data`, `core/simulation`, `core/common`, `feature/home`, `feature/workbench`, `feature/instruments`, `feature/learn`, `feature/parts`, `feature/settings`, `baselineprofile`.
-- CI: workflows de Build y de Lint & Test (`.github/workflows/`).
-- Sistema de diseño en `core/ui`: colores OLED, formas, tipografía, `CircuitCard`, `InfoRow`, `IosSwitch` (estilo iOS, verde al activar), `SegmentedPills` (selector como el de GPU/CPU), `GlassBar` (barra flotante tipo píldora, estilo ReSukiSU/BakaSU) y `SparkleButton`.
-- `MainActivity` con una pantalla de demostración del sistema de diseño (se reemplaza en Fase 1 por el Home real).
-- Inventario completo de funciones del proyecto viejo: `INVENTARIO-FUNCIONES.md`.
+- **Logo nuevo:** los íconos launcher se regeneraron desde el logo CN nuevo (`1000120829_108_jxyf.png`: monograma crema sobre fondo oscuro), en las 5 densidades, cuadrado y redondo.
+- **Capa de datos (`core/data`):** Room 3.0.3 (`androidx.room3`, KSP) con `CircuitEntity` (id, nombre, creadoEn, modificadoEn, favorito, datosJson), `CircuitDao` (insertar, actualizar, borrar, todos, favoritos, buscar), `CircuitDatabase` y `CircuitRepository`. DataStore Preferences para los ajustes (sonidos, vibración, cuadrícula). Codec CN1: (`"CN1:"` + base64 del JSON del modelo) con modelos `@Serializable` y tests unitarios.
+- **Home real (`feature/home`):** "Mis Circuitos" con búsqueda, estrella de favorito, menú por circuito (duplicar, compartir código, borrar), botón esmeralda "+ Empezar Nuevo Circuito", y detalle de cada circuito con su información y acciones. Los 3 ejemplos (LED que parpadea, Alarma con 555, Semáforo) se siembran la primera vez que se abre la app.
+- **Pestañas:** Mesa = Mis Circuitos. Circuitos = galería de ejemplos (tocar uno lo copia a Mis Circuitos). Instrumentos y Aprender = tarjetas de demostración de Fase 0 (contenido real en Fase 4/5). Ajustes = los 3 interruptores, ahora guardados de verdad.
+- **Navegación + DI (`app`):** NavHost con rutas con tipos (Navigation Compose 2.10.2); la GlassBar cambia de pestaña. Koin con módulos por capa (`dataModule`, `homeModule`, `settingsModule`). La pantalla de demostración de Fase 0 (DemoScreen) está borrada.
+- La mesa de trabajo (canvas) es la Fase 2: el detalle del circuito lo dice claro por ahora.
 
 ## Stack (verificado 9 dic 2026)
 
@@ -25,7 +25,7 @@
 | DataStore Preferences | 1.1.1 |
 | Miuix | 0.9.4 (estable) |
 | ProfileInstaller | 1.4.1 |
-| compileSdk / targetSdk / minSdk | 37 / 37 / 26 |
+| compileSdk / targetSdk / minSdk | 37.1 / 37 / 26 |
 | Java | 21 |
 
 Fuentes: notas de Kotlin 2.5.0 (2 dic 2026), post oficial de Compose noviembre '26 (BOM 2026.11.01/2026.12.00), Koin 4.2.2, Room 3.0.3, Navigation 2.10.2, Miuix en Maven Central, ProfileInstaller 1.4.1 (docs oficiales). Compatibilidad cruzada con la tabla oficial de Kotlin/AGP/Gradle.
@@ -34,13 +34,22 @@ Fuentes: notas de Kotlin 2.5.0 (2 dic 2026), post oficial de Compose noviembre '
 
 1. Sube esta carpeta a un repo nuevo en GitHub (rama `main`).
 2. Ve a la pestaña **Actions**: deben salir en verde los dos workflows (`Build` y `Lint & Test`).
-3. El workflow `Build` deja el APK debug como artefacto (`CircuitNexus-fase0-debug`).
+3. El workflow `Build` deja el APK debug como artefacto (`CircuitNexus-fase1-debug`).
 4. Si algo sale en rojo, copia el log y pásamelo: no se toca nada a ciegas.
+
+Para probar la Fase 1 en el teléfono (con el APK del artefacto):
+- Al abrir, "Mis Circuitos" trae los 3 ejemplos.
+- Crear un circuito con el botón verde, duplicarlo, marcarlo favorito y borrarlo: todo persiste al cerrar y abrir la app.
+- Cambiar los 3 interruptores de Ajustes y volver a abrir: siguen como los dejaste.
+- Compartir código copia un texto que empieza por `CN1:`.
 
 No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows usan `gradle/actions/setup-gradle` con Gradle 9.6.0 directamente. Para compilar en un PC, genera el wrapper con `gradle wrapper --gradle-version 9.6.0`.
 
 ## Puertas de verificación de esta fase (lo que puede salir rojo)
 
+- **Room 3.0.3 exige un driver SQLite explícito.** `Room.databaseBuilder(...).setDriver(AndroidSQLiteDriver())` con `androidx.sqlite:sqlite-framework:2.7.1`. Sin `setDriver`, la app se cae al abrir la base de datos (no es un error de compilación, es en el teléfono). Room 3 no tiene `room-ktx`: los Flow viven en `room3-runtime`.
+- **Koin 4.x: el DSL de ViewModel cambió de paquete.** Se usa `org.koin.core.module.dsl.viewModel` (de koin-core), NO `org.koin.androidx.viewmodel.dsl.viewModel` (en desuso). Y `koinViewModel()` es `org.koin.compose.viewmodel.koinViewModel` (viene con koin-androidx-compose).
+- **Rutas con tipos:** `NavDestination.hasRoute` se importa como `androidx.navigation.NavDestination.Companion.hasRoute` y se usa con la clase (`hasRoute(RutaMesa::class)`).
 - **Miuix 0.9.4 + Compose 1.13.1:** Miuix está como dependencia en `core/ui` para probar que resuelve junto a Compose 1.13.1, pero todavía no se usa ninguna API de Miuix en código (a propósito). Si la resolución falla: plan B = BOM 2026.09.00 (Compose 1.12.1, conjunto probado de BakaSU); plan C = Miuix 0.9.5 estable cuando salga. El blur progresivo de Compose 1.13 cubre lo básico aunque Miuix falle.
 - **Kotlin integrado de AGP 9 (built-in) — CORREGIDO en v2.** La v1 falló en Actions porque `org.jetbrains.kotlin.android` ya NO se puede aplicar con AGP 9.4.1 (no era un aviso, es un error). La v2 lo quita de todos los módulos, de la raíz y del catálogo, y usa `kotlin { compilerOptions { jvmTarget = JVM_21 } }` + `compileSdk { version = release(37) }`, según la guía oficial de migración de Google. Los plugins de Compose y de serialización (2.5.0) siguen declarándose y son los que fijan KGP 2.5.0.
 - **KSP 2.3.12:** KSP 2.x ya no va atado a la versión de Kotlin; 2.3.12 es la versión que se usa con Kotlin 2.5.0.
@@ -49,7 +58,19 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 
 ## Checklist de Fase 0
 
-- [ ] Los dos workflows en verde.
-- [ ] El APK debug se descarga del artefacto.
-- [ ] La app abre en el teléfono y se ve la pantalla de demostración (barra flotante, tarjetas, switches verdes).
-- [ ] Inventario de funciones revisado (nada del proyecto viejo perdido de vista).
+- [x] Los dos workflows en verde.
+- [x] El APK debug se descarga del artefacto.
+- [x] La app abre en el teléfono y se ve la pantalla de demostración (barra flotante, tarjetas, switches verdes).
+- [x] Inventario de funciones revisado (nada del proyecto viejo perdido de vista).
+
+## Checklist de Fase 1
+
+- [ ] Los dos workflows en verde (incluye los tests del codec CN1:).
+- [ ] La app abre y "Mis Circuitos" trae los 3 ejemplos.
+- [ ] Crear, duplicar, favoritar y borrar un circuito persiste al cerrar la app.
+- [ ] La búsqueda encuentra circuitos por nombre.
+- [ ] "Compartir código" copia un texto que empieza por `CN1:`.
+- [ ] La galería de Circuitos copia un ejemplo a "Mis Circuitos".
+- [ ] Los 3 interruptores de Ajustes se quedan como los dejaste al volver a abrir.
+- [ ] El logo nuevo se ve nítido en el launcher.
+- [ ] Las 5 pestañas cambian de pantalla; el detalle vuelve atrás.

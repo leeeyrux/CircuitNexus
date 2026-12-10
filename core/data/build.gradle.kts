@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -23,8 +24,15 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
+    // Room 3.0.3 exige un driver SQLite explícito (AndroidSQLiteDriver).
+    implementation(libs.androidx.sqlite.framework)
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    // Koin: el módulo de datos (dataModule) usa androidContext().
+    implementation(libs.koin.core)
+    implementation(libs.koin.android)
+
+    testImplementation(libs.junit)
 }
 
 // Kotlin con AGP 9 (built-in): sin plugin kotlin-android, el compilador

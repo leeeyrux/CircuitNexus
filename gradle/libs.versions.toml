@@ -11,6 +11,10 @@ room = "3.0.3"
 navigation = "2.10.2"
 datastore = "1.1.1"
 serializationJson = "1.9.0"
+# SQLite framework 2.7.1: el driver de Room 3.0.3 (AndroidSQLiteDriver).
+sqliteFramework = "2.7.1"
+# JUnit 4 para los tests unitarios de la JVM (codec CN1).
+junit = "4.13.2"
 # Miuix: 0.9.4 es la última ESTABLE (21 sep 2026). La 0.9.5 está en RC, no se usa.
 miuix = "0.9.4"
 # ProfileInstaller: 1.4.1 es la última estable oficial.
@@ -41,6 +45,10 @@ koin-androidx-compose = { group = "io.insert-koin", name = "koin-androidx-compos
 koin-androidx-navigation = { group = "io.insert-koin", name = "koin-androidx-navigation" }
 room-runtime = { group = "androidx.room3", name = "room3-runtime", version.ref = "room" }
 room-compiler = { group = "androidx.room3", name = "room3-compiler", version.ref = "room" }
+# Room 3 no tiene room-ktx (los Flow viven en room3-runtime).
+androidx-sqlite-framework = { group = "androidx.sqlite", name = "sqlite-framework", version.ref = "sqliteFramework" }
+androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }

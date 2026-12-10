@@ -1,4 +1,4 @@
-// Top-level build file — Circuit Nexus Fase 0
+// Top-level build file — Circuit Nexus Fase 1
 // Sin kotlin-android: AGP 9 trae Kotlin integrado (built-in). Los plugins
 // compose y serialization (2.5.0) fijan KGP 2.5.0 automáticamente.
 // Los plugins se declaran aquí con apply false; cada módulo aplica los suyos.
