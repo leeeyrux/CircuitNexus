@@ -42,7 +42,7 @@ No hay `gradlew` ni `gradle-wrapper.jar` en este zip a propósito: los workflows
 ## Puertas de verificación de esta fase (lo que puede salir rojo)
 
 - **Miuix 0.9.4 + Compose 1.13.1:** Miuix está como dependencia en `core/ui` para probar que resuelve junto a Compose 1.13.1, pero todavía no se usa ninguna API de Miuix en código (a propósito). Si la resolución falla: plan B = BOM 2026.09.00 (Compose 1.12.1, conjunto probado de BakaSU); plan C = Miuix 0.9.5 estable cuando salga. El blur progresivo de Compose 1.13 cubre lo básico aunque Miuix falle.
-- **Kotlin 2.5.0 + AGP 9.4.1:** la integración directa de Kotlin con AGP está en desuso en 2.5.0 (aviso, no error). Con AGP 9.0+ se usa su soporte Kotlin integrado; si el aviso se vuelve error en un futuro AGP, se quita el plugin `kotlin-android` y se sigue la guía de AGP 9.4.
+- **Kotlin integrado de AGP 9 (built-in) — CORREGIDO en v2.** La v1 falló en Actions porque `org.jetbrains.kotlin.android` ya NO se puede aplicar con AGP 9.4.1 (no era un aviso, es un error). La v2 lo quita de todos los módulos, de la raíz y del catálogo, y usa `kotlin { compilerOptions { jvmTarget = JVM_21 } }` + `compileSdk { version = release(37) }`, según la guía oficial de migración de Google. Los plugins de Compose y de serialización (2.5.0) siguen declarándose y son los que fijan KGP 2.5.0.
 - **KSP 2.3.12:** KSP 2.x ya no va atado a la versión de Kotlin; 2.3.12 es la versión que se usa con Kotlin 2.5.0.
 
 ## Checklist de Fase 0

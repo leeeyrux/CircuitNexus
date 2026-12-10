@@ -1,12 +1,13 @@
 plugins {
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
 }
 
 android {
     namespace = "com.circuitnexus.core.data"
-    compileSdk = 37
+    compileSdk {
+        version = release(37)
+    }
 
     defaultConfig {
         minSdk = 26
@@ -26,7 +27,10 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 }
 
-// Toolchain Java 21 (Kotlin 2.5.0 / AGP 9.4.1). Va a nivel de módulo.
+// Kotlin con AGP 9 (built-in): sin plugin kotlin-android, el compilador
+// lo pone AGP. jvmTarget explícito con compilerOptions (guía oficial).
 kotlin {
-    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+    }
 }
