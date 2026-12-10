@@ -41,6 +41,11 @@ object CircuitColors {
     val WireIdle = Color(0xFF444444)
     val ComponentPin = Color(0xFF00E676)
 
+    // Cables por polaridad (estilo PROTO): rojo = lado positivo,
+    // azul = retorno/negativo, esmeralda = sin lado claro.
+    val WirePositive = Color(0xFFFF5252)
+    val WireNegative = Color(0xFF448AFF)
+
     // Protoboard
     val ProtoBoard = Color(0xFF0F2010)
     val ProtoSurface = Color(0xFF152815)

@@ -35,6 +35,11 @@ fun SettingsScreen(
     val vibracion by viewModel.vibracion.collectAsStateWithLifecycle()
     val cuadricula by viewModel.cuadricula.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // El texto del aviso se lee aquí, en composición (stringResource es
+    // consciente de la configuración); dentro del onClick solo se usa
+    // el String ya resuelto. Leer el texto con el contexto dentro del
+    // Composable es error de lint (LocalContextGetResourceValueCall).
+    val textoIdiomaPronto = stringResource(StringsR.string.settings_language_soon)
 
     Column(
         modifier = Modifier
@@ -91,7 +96,7 @@ fun SettingsScreen(
                 modifier = Modifier.clickable {
                     Toast.makeText(
                         context,
-                        context.getString(StringsR.string.settings_language_soon),
+                        textoIdiomaPronto,
                         Toast.LENGTH_SHORT
                     ).show()
                 }

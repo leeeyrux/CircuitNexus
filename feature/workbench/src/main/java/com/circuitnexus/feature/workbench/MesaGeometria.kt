@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import com.circuitnexus.core.data.model.CableData
 import com.circuitnexus.core.data.model.CircuitModel
 import com.circuitnexus.core.data.model.ComponenteData
+import com.circuitnexus.core.data.model.TiposPieza
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -41,6 +42,12 @@ fun altoRotado(def: ParteDef, rotacion: Int): Float =
 // Rota un punto (en celdas, relativo a la esquina de la pieza) alrededor
 // del centro de la pieza. La rotación es en sentido horario (la pantalla
 // tiene la Y hacia abajo): 90° manda (x, y) a (-y, x).
+// OJO: al rotar 90°/270° el rectángulo es alto×ancho, así que el centro
+// nuevo es (alto/2, ancho/2), no el viejo (ancho/2, alto/2). Con el
+// centro viejo los pines quedaban fuera del cuerpo al girar la pieza
+// (una resistencia 2×1 con el pin derecho en (2, 0.5) caía en (1, 1.5)
+// en vez de (0.5, 2), abajo-centro). El 555 se salvaba porque es
+// cuadrado: ancho == alto y el centro no cambia.
 fun rotarPunto(
     dx: Float,
     dy: Float,
@@ -56,7 +63,12 @@ fun rotarPunto(
         270 -> cy to -cx
         else -> cx to cy
     }
-    return Offset(ancho / 2f + rx, alto / 2f + ry)
+    val (nuevoAncho, nuevoAlto) = if (rotacion == 90 || rotacion == 270) {
+        alto to ancho
+    } else {
+        ancho to alto
+    }
+    return Offset(nuevoAncho / 2f + rx, nuevoAlto / 2f + ry)
 }
 
 // Posición de un pin en celdas (relativa a la esquina de la pieza,
@@ -271,6 +283,95 @@ fun puntosCableModelo(
     val dirDesde = direcciones[cable.desde] ?: Offset(1f, 0f)
     val dirHasta = direcciones[cable.hasta] ?: Offset(-1f, 0f)
     return puntosCable(desde, dirDesde, hasta, dirHasta, obstaculos)
+}
+
+// --- Color de los cables por polaridad (estilo PROTO) ---
+//
+// Como en PROTO y como las bananas del multímetro: el positivo es
+// rojo y el negativo/retorno es azul. Un cable es rojo si su extremo
+// más cercano está más cerca del pin + que del pin −, azul si al
+// revés, verde si empatan o no hay camino a ninguna batería. Esto es
+// solo color por lado, NO voltaje real: la simulación llega en Fase 3.
+
+// El lado de un cable.
+enum class ColorCable { POSITIVO, NEGATIVO, NEUTRO }
+
+// Distancias BFS (en saltos de pin) desde el pin + y desde el pin −
+// de cada batería. Los nodos son pines; las aristas son los cables y
+// el interior de las piezas de 2 pines (resistencia, LED, interruptor).
+// La batería NO se atraviesa (+ y − no están conectadas por dentro)
+// y el 555 tampoco (sus 8 pines no forman un paso directo).
+fun distanciasPolaridad(modelo: CircuitModel): Pair<Map<String, Int>, Map<String, Int>> {
+    val adyacencia = mutableMapOf<String, MutableSet<String>>()
+    fun unir(a: String, b: String) {
+        adyacencia.getOrPut(a) { mutableSetOf() } += b
+        adyacencia.getOrPut(b) { mutableSetOf() } += a
+    }
+    for (cable in modelo.cables) {
+        unir(cable.desde, cable.hasta)
+    }
+    for (parte in modelo.componentes) {
+        val def = PartesCatalogo.porTipo(parte.tipo) ?: continue
+        if (def.pines.size != 2) continue
+        if (parte.tipo == TiposPieza.BATERIA) continue
+        unir(idPin(parte.id, def.pines[0].clave), idPin(parte.id, def.pines[1].clave))
+    }
+    val positivos = mutableListOf<String>()
+    val negativos = mutableListOf<String>()
+    for (parte in modelo.componentes) {
+        if (parte.tipo != TiposPieza.BATERIA) continue
+        for (pin in PartesCatalogo.bateria.pines) {
+            when (pin.clave) {
+                PartesCatalogo.PIN_BATERIA_POSITIVO -> positivos += idPin(parte.id, pin.clave)
+                PartesCatalogo.PIN_BATERIA_NEGATIVO -> negativos += idPin(parte.id, pin.clave)
+            }
+        }
+    }
+    fun bfs(fuentes: List<String>): Map<String, Int> {
+        val dist = mutableMapOf<String, Int>()
+        val cola = ArrayDeque<String>()
+        for (fuente in fuentes) {
+            if (fuente !in dist) {
+                dist[fuente] = 0
+                cola += fuente
+            }
+        }
+        while (cola.isNotEmpty()) {
+            val actual = cola.removeFirst()
+            val d = dist.getValue(actual)
+            for (vecino in adyacencia[actual].orEmpty()) {
+                if (vecino !in dist) {
+                    dist[vecino] = d + 1
+                    cola += vecino
+                }
+            }
+        }
+        return dist
+    }
+    return bfs(positivos) to bfs(negativos)
+}
+
+// El color de un cable según su lado: rojo si su extremo más cercano
+// está más cerca del + que del −, azul si al revés, verde si empatan
+// o no hay camino a ninguna batería.
+fun colorCable(
+    cable: CableData,
+    distPos: Map<String, Int>,
+    distNeg: Map<String, Int>
+): ColorCable {
+    val dPos = minOf(
+        distPos[cable.desde] ?: Int.MAX_VALUE,
+        distPos[cable.hasta] ?: Int.MAX_VALUE
+    )
+    val dNeg = minOf(
+        distNeg[cable.desde] ?: Int.MAX_VALUE,
+        distNeg[cable.hasta] ?: Int.MAX_VALUE
+    )
+    return when {
+        dPos < dNeg -> ColorCable.POSITIVO
+        dNeg < dPos -> ColorCable.NEGATIVO
+        else -> ColorCable.NEUTRO
+    }
 }
 
 // Distancia de un punto a un segmento (para saber si un toque cae

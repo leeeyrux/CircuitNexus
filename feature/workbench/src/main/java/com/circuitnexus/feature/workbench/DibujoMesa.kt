@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.circuitnexus.core.data.model.CircuitModel
 import com.circuitnexus.core.data.model.ComponenteData
+import com.circuitnexus.core.data.model.TiposPieza
 import com.circuitnexus.core.ui.theme.CircuitColors
 
 // Todo el dibujo de la mesa (cuadrícula, cables, piezas, pines).
@@ -87,7 +88,9 @@ fun DrawScope.dibujarCable(
     )
 }
 
-// Dibuja todos los cables del modelo (en pantalla).
+// Dibuja todos los cables del modelo (en pantalla). Cada cable lleva
+// el color de su lado: rojo si está del lado positivo, azul si es de
+// retorno/negativo, verde esmeralda si no tiene lado claro.
 fun DrawScope.dibujarCables(
     modelo: CircuitModel,
     escala: Float,
@@ -96,10 +99,16 @@ fun DrawScope.dibujarCables(
     val pines = posicionesPines(modelo)
     val direcciones = direccionesPines(modelo)
     val obstaculos = rectangulosPiezas(modelo)
+    val (distPos, distNeg) = distanciasPolaridad(modelo)
     for (cable in modelo.cables) {
         val puntosMundo = puntosCableModelo(cable, pines, direcciones, obstaculos) ?: continue
         val puntosPantalla = puntosMundo.map { mundoAPantalla(it, escala, desplazamiento) }
-        dibujarCable(puntosPantalla, CircuitColors.Emerald)
+        val color = when (colorCable(cable, distPos, distNeg)) {
+            ColorCable.POSITIVO -> CircuitColors.WirePositive
+            ColorCable.NEGATIVO -> CircuitColors.WireNegative
+            ColorCable.NEUTRO -> CircuitColors.Emerald
+        }
+        dibujarCable(puntosPantalla, color)
     }
 }
 
@@ -307,14 +316,22 @@ fun DrawScope.dibujarPieza(
         style = estiloValor
     )
 
-    // Pines.
+    // Pines. El pin + de la batería va en rojo y el − en azul (como
+    // en PROTO); los demás pines, en verde. El pin pendiente de
+    // conectar se marca en ámbar.
     for (pin in def.pines) {
         val posMundo = posicionPinMundo(parte, def, pin)
         val pos = mundoAPantalla(posMundo, escala, desplazamiento)
         val id = idPin(parte.id, pin.clave)
         val pendiente = id == pinPendienteId
+        val colorPin = when {
+            pendiente -> CircuitColors.Amber
+            parte.tipo == TiposPieza.BATERIA && pin.clave == PartesCatalogo.PIN_BATERIA_POSITIVO -> CircuitColors.WirePositive
+            parte.tipo == TiposPieza.BATERIA && pin.clave == PartesCatalogo.PIN_BATERIA_NEGATIVO -> CircuitColors.WireNegative
+            else -> CircuitColors.ComponentPin
+        }
         drawCircle(
-            color = if (pendiente) CircuitColors.Amber else CircuitColors.ComponentPin,
+            color = colorPin,
             radius = if (pendiente) 11f else 8f,
             center = pos
         )
@@ -325,7 +342,7 @@ fun DrawScope.dibujarPieza(
             style = Stroke(width = 2f)
         )
         drawCircle(
-            color = if (pendiente) CircuitColors.Amber else CircuitColors.ComponentPin,
+            color = colorPin,
             radius = 4f,
             center = pos
         )

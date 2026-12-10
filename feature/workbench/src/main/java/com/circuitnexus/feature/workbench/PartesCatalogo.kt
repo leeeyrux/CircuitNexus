@@ -43,6 +43,11 @@ data class ParteDef(
 // El 555 usa sus números de pin reales (1-8), 4 por cada lado.
 object PartesCatalogo {
 
+    // Claves de los pines de la batería: "a" = negativo (−), "b" =
+    // positivo (+). El + se pinta rojo y el − azul, como en PROTO.
+    const val PIN_BATERIA_NEGATIVO = "a"
+    const val PIN_BATERIA_POSITIVO = "b"
+
     val bateria = ParteDef(
         tipo = TiposPieza.BATERIA,
         nombreRes = StringsR.string.wb_part_battery,
